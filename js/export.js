@@ -40,7 +40,7 @@
         box(ws, r, n); ws.height(r, H(inf.desc.length, 44)); r++;
         var bP = [], bM = [], plus = [], minus = [], rows = it.meas || [], segP = [], segM = [], netP = [], netM = [], qk = EP.itemQk(it), mu = qk !== 1 ? it.qu : inf.unit;
         rows.forEach(function (m) {
-          if (m.k === "h" && !EP.hasDims(m)) { ws.set(r, 1, m.d || "", X.S.itext); box(ws, r, n); r++; return; }
+          if (m.k === "h" && !EP.hasDims(m)) { if (m.sec) { bP.length = 0; bM.length = 0; } ws.set(r, 1, m.d || "", X.S.itext); box(ws, r, n); r++; return; }
           if (m.k === "st" || m.k === "nt") {
             var ri = rows.indexOf(m), sv = EP.subTotal(doc, it, ri), PP = m.k === "nt" ? netP : segP, MM = m.k === "nt" ? netM : segM;
             var fs = PP.length ? PP.map(function (c) { return "+" + c; }).concat(MM.map(function (c) { return "-" + c; })).join("").replace(/^\+/, "") : (m.k === "nt" ? MM.map(function (c) { return "-" + c; }).join("") : MM.join("+"));

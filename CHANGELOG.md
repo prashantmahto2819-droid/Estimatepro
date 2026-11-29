@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z136
+- Merge (items, parts, estimates): the complete measurement rows are copied even when the item has a “% extra” row; a % row inside a merged item now works on the rows of its own Part block only (screen, totals and Excel formulas). Remarks of merged items are joined. Only items with a different quantity-unit conversion still come as one total line.
+
 ## 2026.11.21-z135
 - Estimates: **Undo / Redo** (buttons beside the estimate name, Ctrl+Z / Ctrl+Y outside a text box). Up to 40 steps per open estimate, kept in memory until the page is reloaded or another estimate is opened; typing in one field counts as one step. For going back after a reload use Versions & review.
 

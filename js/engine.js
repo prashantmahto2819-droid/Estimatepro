@@ -314,7 +314,8 @@
     var kf = EP.rowIsKg(r) ? EP.rowKgFactor(it) : 1;
     if (r.k === "pc") {   /* % extra (wastage, laps, 5 % steel extra…) on the rows above it */
       var rows = (it && it.meas) || [], ix = rows.indexOf(r), base = 0, pc = EP.ev(r.f);
-      for (var j = 0; j < ix; j++) { var x = rows[j]; if (x.k === "st" || x.k === "nt" || x.k === "pc" || (x.k === "h" && !hasDims(x))) continue; var qx = EP.rowQty(doc, x, depth, it) || 0; base += EP.isDed(x) ? -qx : qx; }
+      var j0 = 0; for (var js = ix - 1; js >= 0; js--) if (rows[js].k === "h" && rows[js].sec) { j0 = js + 1; break; }   /* in a merged item the % belongs to its own block (Part A, Part B …) */
+      for (var j = j0; j < ix; j++) { var x = rows[j]; if (x.k === "st" || x.k === "nt" || x.k === "pc" || (x.k === "h" && !hasDims(x))) continue; var qx = EP.rowQty(doc, x, depth, it) || 0; base += EP.isDed(x) ? -qx : qx; }
       return base * (pc == null ? 0 : pc) / 100;
     }
     if (r.k === "ref" || r.k === "refm") {

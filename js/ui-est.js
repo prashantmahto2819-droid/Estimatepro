@@ -224,7 +224,7 @@
       else if (r.k === "st" || r.k === "nt") {
         h += "<td>" + inp("d", r.k === "nt" ? "e.g. Total wall of room 1 (after deductions)" : "Sub-total label, e.g. Total deductions", "wide") + "</td>" + (kg ? "<td></td>" : "") + "<td colspan='5' class='muted' style='font-size:12px'>" + (r.k === "nt" ? "Additions minus deductions since the previous net total." : "Rows above, back to the previous sub-total (a block of deductions only shows as a positive total).") + " Doesn't change the item's net quantity.</td>";
       } else if (r.k === "pc") {
-        h += "<td>" + inp("d", "e.g. 5% extra (laps & wastage)", "wide") + "</td>" + (kg ? "<td></td>" : "") + "<td colspan='4' class='muted' style='font-size:12px'>% of all rows above (additions − deductions), e.g. 5 for 5 % extra steel.</td><td class='num'>" + inp("f", "% e.g. 5") + "<span class='unit-s'>%</span></td>";
+        h += "<td>" + inp("d", "e.g. 5% extra (laps & wastage)", "wide") + "</td>" + (kg ? "<td></td>" : "") + "<td colspan='4' class='muted' style='font-size:12px'>% of all rows above (additions − deductions), e.g. 5 for 5 % extra steel. In a merged item it takes only the rows of its own Part block.</td><td class='num'>" + inp("f", "% e.g. 5") + "<span class='unit-s'>%</span></td>";
       } else if (EP.isRef(r)) {
         var others = d.items.filter(function (x) { return x.id !== it.id; });
         h += "<td>" + inp("d", "Note (optional)", "wide") + "<select class='in small' style='margin-top:4px;max-width:100%' data-mref='" + k + "' aria-label='Take quantity from item'" + (R ? " disabled" : "") + "><option value=''>Take quantity from item…</option>" + others.map(function (o) { var oi = EP.itemInfo(o); return "<option value='" + o.id + "'" + (r.ref === o.id ? " selected" : "") + ">" + esc(partName(d, o.part) + " #" + EP.slOf(d, o) + " · " + (oi.code || "") + " · " + oi.desc.slice(0, 60) + " (" + U.qfmt(EP.itemQty(d, o)) + " " + oi.unit + ")") + "</option>"; }).join("") + "</select>" + (U.thumbCell ? U.thumbCell(d, r, k, R) : "") + "</td>" + (kg ? "<td></td>" : "") +
@@ -356,7 +356,8 @@
       if (!a.ex) return;
       var ex = a.ex, qk = EP.itemQk(ex) || 1, lump = function (t, q) { return { k: "+", d: t, n: "", l: "", b: "", h: "", q: String(EP.r3(q / qk)) }; };
       if (!(ex.meas || []).length) { var v = EP.ev(ex.q); ex.meas = []; if (v) ex.meas.push(lump("Quantity entered earlier", v * qk)); ex.q = ""; }
-      var plain = rows.length && (it.qu || "") === (ex.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
+      var plain = rows.length && (it.qu || "") === (ex.qu || "");
+      if (it.rem && it.rem !== ex.rem) ex.rem = ex.rem ? ex.rem + "; " + it.rem : it.rem;
       secAdd(ex, nm + (used.length > 1 ? " — " + a.pn : ""), plain ? rows : [lump("Quantity of this item in " + nm, src ? EP.itemQty(e.doc, src) : 0)], ex.jfrom || (S.est.cur && S.est.cur.doc === d && S.est.cur.name) || "this estimate");
     });
     return st;
@@ -369,7 +370,8 @@
     var rows = from.meas || [], nm = from.b === "x" ? "NS item" + (from.x && from.x.desc ? " “" + String(from.x.desc).slice(0, 40) + "”" : "") : "item " + from.c;
     if (!(to.meas || []).length) { var v = EP.ev(to.q); to.meas = []; if (v) to.meas.push(lump("Quantity entered earlier", v * qk)); to.q = ""; }
     if (rows.length || fq) {
-      var same = from.b === to.b && from.b !== "x" && from.c === to.c, tn = same ? "Sl " + ((lab && lab[to.id]) || EP.slOf(d, to)) : to.b === "x" ? "this NS item" : "item " + to.c, keep = rows.length && (from.qu || "") === (to.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
+      var same = from.b === to.b && from.b !== "x" && from.c === to.c, tn = same ? "Sl " + ((lab && lab[to.id]) || EP.slOf(d, to)) : to.b === "x" ? "this NS item" : "item " + to.c, keep = rows.length && (from.qu || "") === (to.qu || "");
+      if (from.rem && from.rem !== to.rem) to.rem = to.rem ? to.rem + "; " + from.rem : from.rem;
       secAdd(to, lab && lab.t2 ? lab.t2 : same ? "earlier Sl " + ((lab && lab[from.id]) || EP.slOf(d, from)) : "merged from " + nm, keep ? rows : [lump("Quantity of " + nm, fq)], to.jfrom || (lab && lab.t1) || (same ? tn : tn + " (already here)"));
     }
     d.items = d.items.filter(function (i) { return i.id !== from.id; });
