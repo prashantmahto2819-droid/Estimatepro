@@ -259,7 +259,7 @@
       [0, 1, 2, 3, 8].forEach(function (c) { ws.merge(r, c, r + 1, c); }); ws.merge(r, 4, r, 5); ws.merge(r, 6, r, 7); r += 2;
       var first = r;
       itemsOf(doc, p).forEach(function (it, ii) {
-        var inf = EP.itemInfo(it), lr = EP.lineRates(doc, it), R = r + 1;
+        var inf = EP.itemInfo(it), lr = EP.lineRates(doc, it), R = r + 1; if (ctx.absRow) ctx.absRow[it.id] = r;
         ws.set(r, 0, ii + 1, X.S.center); ws.set(r, 1, inf.desc, X.S.text); ws.set(r, 2, inf.unit, X.S.center);
         ws.set(r, 3, lr.q, X.S.qty, linked && ctx.qtyRow[it.id] != null ? "Measurement!I" + (ctx.qtyRow[it.id] + 1) : null);
         ws.set(r, 4, lr.s, X.S.num); ws.set(r, 5, lr.sa, X.S.num, "ROUND(D" + R + "*E" + R + ",2)");
@@ -293,6 +293,43 @@
     ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 2, T.sg, X.S.num, "C" + tr2 + "*" + g + "/100"); ws.set(r, 3, T.ag, X.S.num, "D" + tr2 + "*" + g + "/100"); box(ws, r, n); r++;
     ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 2, T.sT, X.S.bnum, "C" + tr2 + "+C" + (tr2 + 1)); ws.set(r, 3, T.aT, X.S.bnum, "D" + tr2 + "+D" + (tr2 + 1)); box(ws, r, n); r++;
     ws.set(r, 1, "Say (₹ in lakh)", X.S.text); ws.set(r, 2, EP.r2(T.sT / 1e5), X.S.num, "ROUND(C" + (tr2 + 2) + "/100000,2)"); ws.set(r, 3, EP.r2(T.aT / 1e5), X.S.num, "ROUND(D" + (tr2 + 2) + "/100000,2)"); box(ws, r, n); r++;
+    footer(ws, r, n, doc);
+  }
+
+  /* ---------- General abstract of quantity: every item once, its quantity and cost in each part, total of the item; grand total at the end ---------- */
+  function generalQty(wb, doc, ctx, linked) {
+    var n = 7, ws = wb.sheet("General Abstract qty", { cols: [7, 44, 8, 13, 17, 17, 22] }), r = 0, g = (+doc.gst || 0), T = EP.totals(doc);
+    r = header(ws, r, n, doc, "GENERAL ABSTRACT OF QUANTITY (ITEM-WISE, PART-WISE)", "");
+    r = heads(ws, r, ["Sl. No.", "Description", "Unit", "Qty", "Estimate cost (SOR) ₹", "Updated cost ₹", "Remarks"]);
+    var nz = function (t) { return String(t || "").replace(/\s+/g, " ").trim().toLowerCase(); }, G = {}, order = [];
+    doc.parts.forEach(function (p) { itemsOf(doc, p).forEach(function (it) {
+      var inf = EP.itemInfo(it), k = it.b === "x" ? "x|" + nz(inf.desc) + "|" + nz(inf.unit) + "|" + EP.lineRates(doc, it).s : it.b + "|" + it.c;
+      if (!G[k]) { G[k] = { inf: inf, by: {} }; order.push(k); } (G[k].by[p.id] = G[k].by[p.id] || []).push(it);
+    }); });
+    var totRows = [];
+    order.forEach(function (k, gi) {
+      var g0 = G[k];
+      ws.set(r, 0, gi + 1, X.S.center); ws.set(r, 1, g0.inf.desc, X.S.text); ws.set(r, 2, g0.inf.unit, X.S.center); ws.set(r, 3, "", X.S.text); ws.set(r, 4, "", X.S.text); ws.set(r, 5, "", X.S.text); ws.set(r, 6, g0.inf.src || "", X.S.text);
+      ws.height(r, H(String(g0.inf.desc || "").length, 44)); r++;
+      var first = r;
+      doc.parts.forEach(function (p) {
+        var L = g0.by[p.id] || [], q = 0, sa = 0, aa = 0;
+        L.forEach(function (it) { var lr = EP.lineRates(doc, it); q += lr.q || 0; sa += lr.sa || 0; aa += lr.aa || 0; });
+        var fx = function (col) { if (!linked) return null; var c = L.map(function (it) { return ctx.absRow[it.id] != null ? "Abstract!" + col + (ctx.absRow[it.id] + 1) : null; }); return c.length && c.every(Boolean) ? c.join("+") : null; };
+        ws.set(r, 0, "", X.S.text); ws.set(r, 1, p.name, X.S.text); ws.set(r, 2, L.length ? g0.inf.unit : "", X.S.center);
+        if (L.length) { ws.set(r, 3, EP.r3(q), X.S.qty, fx("D")); ws.set(r, 4, EP.r2(sa), X.S.num, fx("F")); ws.set(r, 5, EP.r2(aa), X.S.num, fx("H")); ws.set(r, 6, L.map(function (it) { return it.rem; }).filter(Boolean).join("; "), X.S.text); }
+        else { ws.set(r, 3, "", X.S.text); ws.set(r, 4, "", X.S.text); ws.set(r, 5, "", X.S.text); ws.set(r, 6, "", X.S.text); }
+        r++;
+      });
+      var tq = 0, ts = 0, ta = 0; Object.keys(g0.by).forEach(function (pid) { g0.by[pid].forEach(function (it) { var lr = EP.lineRates(doc, it); tq += lr.q || 0; ts += lr.sa || 0; ta += lr.aa || 0; }); });
+      ws.set(r, 0, "", X.S.text); ws.set(r, 1, "Total of item " + (gi + 1), X.S.btext); ws.set(r, 2, g0.inf.unit, X.S.center);
+      ws.set(r, 3, EP.r3(tq), X.S.bqty, "SUM(D" + (first + 1) + ":D" + r + ")"); ws.set(r, 4, EP.r2(ts), X.S.bnum, "SUM(E" + (first + 1) + ":E" + r + ")"); ws.set(r, 5, EP.r2(ta), X.S.bnum, "SUM(F" + (first + 1) + ":F" + r + ")"); ws.set(r, 6, "", X.S.text);
+      totRows.push(r + 1); r++;
+    });
+    var sumOf = function (col) { return totRows.length && totRows.length <= 600 ? totRows.map(function (x) { return col + x; }).join("+") : null; }, tr = r + 1;
+    ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 4, T.s, X.S.bnum, sumOf("E")); ws.set(r, 5, T.a, X.S.bnum, sumOf("F")); box(ws, r, n); r++;
+    ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 4, T.sg, X.S.num, "E" + tr + "*" + g + "/100"); ws.set(r, 5, T.ag, X.S.num, "F" + tr + "*" + g + "/100"); box(ws, r, n); r++;
+    ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 4, T.sT, X.S.bnum, "E" + tr + "+E" + (tr + 1)); ws.set(r, 5, T.aT, X.S.bnum, "F" + tr + "+F" + (tr + 1)); box(ws, r, n); r++;
     footer(ws, r, n, doc);
   }
 
@@ -356,9 +393,10 @@
 
   /* which: all | meas | an | abs | gen | boq */
   EP.buildWorkbook = function (doc, which) {
-    X = window.XW; var wb = X.book(), ctx = { qtyRow: {}, anRow: {}, partTot: {} }, all = which === "all";
+    X = window.XW; var wb = X.book(), ctx = { qtyRow: {}, anRow: {}, partTot: {}, absRow: {} }, all = which === "all";
     // Build hidden-order: Measurement and Analysis first so the abstract can link to them.
-    if (all) { measurement(wb, doc, ctx); analysis(wb, doc, ctx); abstract(wb, doc, ctx, true); general(wb, doc, ctx, true); summary(wb, doc); boq(wb, doc, ctx, true); }
+    if (all) { measurement(wb, doc, ctx); analysis(wb, doc, ctx); abstract(wb, doc, ctx, true); general(wb, doc, ctx, true); summary(wb, doc); boq(wb, doc, ctx, true); generalQty(wb, doc, ctx, true); }
+    else if (which === "genq") generalQty(wb, doc, ctx, false);
     else if (which === "sum") summary(wb, doc);
     else if (which === "meas") measurement(wb, doc, ctx);
     else if (which === "an") analysis(wb, doc, ctx);
