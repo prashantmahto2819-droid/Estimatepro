@@ -178,6 +178,7 @@
     var pid = curPart(), R = ro();
     var h = '<div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg" role="group" aria-label="Parts">' + d.parts.map(function (p) { var n = EP.partItems(d, p.id).length; return '<button type="button" data-part="' + esc(p.id) + '" aria-pressed="' + (p.id === pid) + '">' + esc(p.name) + ' <span class="cnt">(' + n + ")</span></button>"; }).join("") + "</div>" + (R ? "" : '<button type="button" class="btn ghost sm" id="add-part">+ Add part</button>') + "</div>";
     if (!R && S.est.repl) h += replBar(d);
+    if (!R && !S.est.repl) h += dupBar(d, pid);
     if (!R) h += '<div class="row add-row"><div class="grow" style="position:relative"><input id="add-q" class="in" style="width:100%" placeholder="Add item to ' + esc(partName(d, pid)) + ': code (6.34.2, 3.3) or words — English or site words (gitti, sariya, khudai, pcc, wbm)" aria-label="Search items to add" autocomplete="off" value="' + esc(S.est.addQ) + '">' + addDropdown() + '</div><select class="in" id="add-book" aria-label="Search in" style="width:auto">' + bookOpts() + '</select><button type="button" class="btn sec" id="add-x">+ Non-SOR (NS) item</button><button type="button" class="btn sec" data-sub="sugg" title="Buildings, roads, drains, culverts, garden, dust suppression, interior, cladding…">Browse by work type</button></div>';
     var items = EP.partItems(d, pid);
     h += '<div class="tw"><table class="t est"><thead><tr><th class="num">Sl</th><th>SOR & item</th><th>Description</th><th>Unit</th><th class="num">Qty</th><th class="num">SOR rate ₹</th><th class="num">SOR amount ₹</th><th class="num">Updated rate ₹</th><th class="num">Updated amount ₹</th><th></th></tr></thead><tbody>';
@@ -252,6 +253,7 @@
     if (it.b !== "x" && U.savedAnBox && U.savedFor && U.savedFor(it.b, it.c).length && !(S.anchk && S.anchk.open[it.id])) h += U.savedAnBox(it, R);
     if (it.b !== "x" && U.anTable) { var aop = !!(S.anchk && S.anchk.open[it.id]); h += "<div class='row' style='gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn " + (aop ? "pri" : "sec") + " sm' data-anop='" + it.id + "'>" + (aop ? "Hide rate analysis" : "Check / edit rate analysis") + "</button><span class='muted' style='font-size:12px'>" + esc(U.anStatus(d, it).msg) + "</span></div>" + (aop ? U.anTable(d, it, R) : ""); }
     var lib = it.b === "x" ? null : EP.anRate(it.b, it.c);
+    if (!R) { var tw = twinsOf(d, it); if (tw.length) h += "<div class='row' style='gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn pri sm' data-mrgtw='" + it.id + "'>⇄ Merge the other " + esc(it.c) + " (Sl " + tw.map(function (i) { return EP.slOf(d, i); }).join(", ") + ") into this item</button><span class='muted' style='font-size:12px'>The same item is in this part more than once. Their measurements come here as Part A, Part B … with sub-totals.</span></div>"; }
     if (!R) h += "<div class='row' style='gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn sec sm' data-repl='" + it.id + "'>🔁 Change this item / merge into another</button><span class='muted' style='font-size:12px'>Pick another SOR item for these measurements. If that item is already in this part, the measurements are merged into it.</span></div>";
     if (it.b !== "x" && !R && !inf.missing) h += "<div class='row' style='gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn sec sm' data-tons='" + it.id + "'>Make NS copy (modify this item's analysis)</button><span class='muted' style='font-size:12px'>For a changed specification: copies this item with its " + (EP.hasAn(it.b, it.c) ? "rate analysis" : "rate") + " and measurements as a non-SOR item you can edit.</span></div>";
     h += "<div class='grid2'>" + (it.b !== "x" ? "<label class='fld'><span class='lbl'>Updated rate for this estimate only ₹</span><input class='in n' id='anr-" + it.id + "' data-anr='" + it.id + "' value='" + esc(it.anr || "") + "' placeholder='" + (lib != null ? "Library: " + inr(lib) : "") + "'" + (R ? " disabled" : "") + "></label>" : "") +
@@ -351,21 +353,27 @@
     return st;
   };
   /* put the measurements of one item into another item of the same estimate and remove the first one */
-  U.mergeItems = function (d, from, to) {
+  U.mergeItems = function (d, from, to, lab) {
     var qk = EP.itemQk(to) || 1, fq = EP.itemQty(d, from), lump = function (t, q) { return { k: "+", d: t, n: "", l: "", b: "", h: "", q: String(EP.r3(q / qk)) }; };
     var fix = function (it, other) { it.meas = (it.meas || []).map(function (r) { if ((r.k !== "ref" && r.k !== "refm") || r.ref !== other.id) return r; return { k: r.k === "refm" ? "-" : "+", d: (r.d || "Linked quantity") + " (value before merging)", n: "", l: "", b: "", h: "", q: String(EP.r3(EP.rowQty(d, r, 0, it) || 0)) }; }); };
     fix(from, to); fix(to, from);
     var rows = from.meas || [], nm = from.b === "x" ? "NS item" + (from.x && from.x.desc ? " “" + String(from.x.desc).slice(0, 40) + "”" : "") : "item " + from.c;
     if (!(to.meas || []).length) { var v = EP.ev(to.q); to.meas = []; if (v) to.meas.push(lump("Quantity entered earlier", v * qk)); to.q = ""; }
     if (rows.length || fq) {
-      var tn = to.b === "x" ? "this NS item" : "item " + to.c, keep = rows.length && (from.qu || "") === (to.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
-      secAdd(to, "merged from " + nm, keep ? rows : [lump("Quantity of " + nm, fq)], to.jfrom || tn + " (already here)");
+      var same = from.b === to.b && from.b !== "x" && from.c === to.c, tn = same ? "Sl " + ((lab && lab[to.id]) || EP.slOf(d, to)) : to.b === "x" ? "this NS item" : "item " + to.c, keep = rows.length && (from.qu || "") === (to.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
+      secAdd(to, same ? "earlier Sl " + ((lab && lab[from.id]) || EP.slOf(d, from)) : "merged from " + nm, keep ? rows : [lump("Quantity of " + nm, fq)], to.jfrom || (same ? tn : tn + " (already here)"));
     }
     d.items = d.items.filter(function (i) { return i.id !== from.id; });
     d.items.forEach(function (i) { (i.meas || []).forEach(function (r) { if (r.ref === from.id) r.ref = to.id; }); if (i.rchk && i.rchk.ref === from.id) i.rchk.ref = to.id; });
     var u1 = from.b === "x" ? (from.x || {}).unit : EP.itemInfo(from).unit, u2 = to.b === "x" ? (to.x || {}).unit : EP.itemInfo(to).unit;
     return { unitDiff: String(u1 || "").toLowerCase() !== String(u2 || "").toLowerCase() ? (u1 || "?") + " → " + (u2 || "?") : "" };
   };
+  function twinsOf(d, it) { return it.b === "x" ? [] : d.items.filter(function (i) { return i.id !== it.id && i.part === it.part && i.b === it.b && i.c === it.c; }); }
+  function dupGroups(d, pid) { var g = {}, out = []; EP.partItems(d, pid).forEach(function (i) { if (i.b === "x") return; var k = i.b + "|" + i.c; (g[k] = g[k] || []).push(i); }); Object.keys(g).forEach(function (k) { if (g[k].length > 1) out.push(g[k]); }); return out; }
+  function dupBar(d, pid) {
+    var G = dupGroups(d, pid); if (!G.length) return "";
+    return '<div class="ds-msg" role="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>Same item more than once in this part:</b> ' + G.map(function (g) { return esc(g[0].c) + " (Sl " + g.map(function (i) { return EP.slOf(d, i); }).join(", ") + ")"; }).join("; ") + '. Merge them to keep one item — the measurements stay in blocks (Part A, Part B …) with sub-totals.</span><button type="button" class="btn sec sm" id="dup-merge">Merge same items</button></div>';
+  }
   function replBar(d) {
     var it = S.est.repl && findItem(S.est.repl); if (!it) { S.est.repl = null; return ""; }
     return '<div class="ds-msg" role="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>Changing Sl ' + EP.slOf(d, it) + " (" + esc(it.b === "x" ? "NS item" : it.c) + ')</b> — search and pick the new item below. The measurements are kept. If the picked item is already in this part, the measurements are merged into it.</span><button type="button" class="btn ghost sm" id="repl-cancel">Cancel</button></div>';
@@ -554,8 +562,9 @@
     if (ds.add) { var p = ds.add.split("|"), b = p[0], c = p.slice(1).join("|"), id = EP.uid(); if (U.pushRecent) U.pushRecent(b, c);
       var rp = S.est.repl && findItem(S.est.repl);
       if (rp) { S.est.repl = null; S.est.addQ = ""; S.est.addFocus = false;
-        if (rp.b === b && rp.c === c) { U.render(); U.toast("That is the same item — nothing changed"); return; }
-        var rd = dupe(d, rp.part, b, c, null, rp.id), u0 = rp.b === "x" ? (rp.x || {}).unit : EP.itemInfo(rp).unit, msg;
+        var rd = dupe(d, rp.part, b, c, null, rp.id);
+        if (!rd && rp.b === b && rp.c === c) { U.render(); U.toast("That is the same item — nothing changed"); return; }
+        var u0 = rp.b === "x" ? (rp.x || {}).unit : EP.itemInfo(rp).unit, msg;
         if (rd) { var mr; change(function (dd) { mr = U.mergeItems(dd, rp, rd); }, false); S.est.open = {}; S.est.open[rd.id] = true; msg = "Measurements merged into " + c + " (Sl " + EP.slOf(doc(), rd) + ")" + (mr.unitDiff ? ". Unit changed " + mr.unitDiff + " — check the rows" : ""); }
         else { change(function () { rp.b = b; rp.c = c; delete rp.x; rp.anr = ""; delete rp.rchk; delete rp.qu; delete rp.qceil; }, false); S.est.open = {}; S.est.open[rp.id] = true; var u1 = EP.itemInfo(rp).unit; msg = "Item changed to " + c + " — measurements kept" + (String(u0 || "").toLowerCase() !== String(u1 || "").toLowerCase() ? ". Unit changed " + (u0 || "?") + " → " + (u1 || "?") + " — check the rows" : ""); }
         U.render(); U.toast(msg); return; }
@@ -565,6 +574,8 @@
       U.render(); return; }
     if (t.id === "add-x") { var xid = EP.uid(); change(function () { d.items.push({ id: xid, part: curPart(), b: "x", x: { desc: "", unit: "", sor: "", an: "", src: "As per market quote" }, q: "", rem: "", meas: [] }); }); S.est.open = {}; S.est.open[xid] = true; U.render(); setTimeout(function () { var n = document.getElementById("x-desc-" + xid); if (n) n.focus(); }, 60); return; }
     if (ds.repl) { var ri = findItem(ds.repl); if (!ri) return; S.est.repl = ds.repl; S.est.part = ri.part; S.est.addQ = ""; U.render(); setTimeout(function () { var q = document.getElementById("add-q"); if (q) { q.scrollIntoView({ block: "center" }); q.focus(); } }, 40); return; }
+    if (ds.mrgtw) { var keepIt = findItem(ds.mrgtw); if (!keepIt) return; var nT = 0, lb = {}; d.items.forEach(function (i) { lb[i.id] = EP.slOf(d, i); }); change(function (dd) { twinsOf(dd, keepIt).forEach(function (x) { U.mergeItems(dd, x, keepIt, lb); nT++; }); }, false); S.est.open = {}; S.est.open[keepIt.id] = true; U.render(); U.toast("Merged " + nT + " item" + (nT > 1 ? "s" : "") + " into " + keepIt.c + " — see Part A, Part B … in its measurement"); return; }
+    if (t.id === "dup-merge") { var nG = 0, pidM = curPart(), lb2 = {}; d.items.forEach(function (i) { lb2[i.id] = EP.slOf(d, i); }); change(function (dd) { dupGroups(dd, pidM).forEach(function (g) { g.slice(1).forEach(function (x) { U.mergeItems(dd, x, g[0], lb2); }); nG++; }); }, false); S.est.open = {}; U.render(); U.toast("Merged the same items of " + nG + " SOR code" + (nG > 1 ? "s" : "") + " — each keeps its measurements as Part A, Part B …"); return; }
     if (t.id === "repl-cancel") { S.est.repl = null; U.render(); return; }
     if (t.id === "join-open") { S.est.joinOpen = true; U.render(); return; }
     if (t.id === "join-cancel") { S.est.joinOpen = false; U.render(); return; }
