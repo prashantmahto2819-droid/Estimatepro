@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z140
+- Added the missing database script **supabase/workflow.sql** that the Versions & review, History and Reviews screens ask for: estimate_versions, estimate_audit, est_reviews, est_review_steps, rate_log, team_members.level and the functions save_version, review_submit, review_act, review_copy, set_member_level. Additive only; safe to run again. Owner must run it once in Supabase → SQL Editor.
+
 ## 2026.11.21-z139
 - General Abstract qty sheet shows **quantities only** (Sl, Description, Unit, Quantity, Remarks): item, quantity in each part, total quantity of the item. Cost columns and the cost total removed.
 
