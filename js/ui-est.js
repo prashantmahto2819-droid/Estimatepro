@@ -316,6 +316,14 @@
     var nz = function (t) { return String(t || "").replace(/\s+/g, " ").trim().toLowerCase(); }, x = it.x || {};
     return (d.items || []).filter(function (i) { return i.part === part && i.b === "x" && i.x && ((x.libId && i.x.libId === x.libId) || (nz(i.x.desc) === nz(x.desc) && nz(i.x.unit) === nz(x.unit) && String(i.x.sor) === String(x.sor))); })[0] || null;
   }
+  /* merged measurements are kept in labelled blocks inside the item — Part A, Part B … each with its own sub-total — so they are easy to check and edit */
+  function secAdd(it, title, rows, firstTitle) {
+    it.meas = it.meas || [];
+    var n = it.meas.filter(function (r) { return r.k === "h" && r.sec; }).length;
+    if (!n && it.meas.length) { it.meas.unshift({ k: "h", sec: 1, d: "Part A — " + firstTitle }); if (it.meas[it.meas.length - 1].k !== "st") it.meas.push({ k: "st", d: "Total of Part A" }); n = 1; }
+    var L = n < 26 ? String.fromCharCode(65 + n) : String(n + 1);
+    it.meas.push({ k: "h", sec: 1, d: "Part " + L + " — " + title }); it.meas = it.meas.concat(rows); it.meas.push({ k: "st", d: "Total of Part " + L });
+  }
   U.joinEstimate = function (d, e, mode, tp) {
     var s = JSON.parse(JSON.stringify(e.doc)), map = {}, pmap = {}, acts = [], st = { add: 0, merge: 0, parts: 0 }, nm = e.name || "Estimate";
     var used = (s.parts || []).filter(function (p) { return (s.items || []).some(function (i) { return i.part === p.id; }); });
@@ -324,7 +332,7 @@
       (s.items || []).filter(function (i) { return i.part === p.id; }).forEach(function (it) {
         var part = mode === "merge" ? tp : pmap[p.id], ex = mode === "merge" ? sameItem(d, part, it) : null, old = it.id;
         if (ex) { map[old] = ex.id; acts.push({ it: it, ex: ex, old: old, pn: p.name }); st.merge++; return; }
-        it.id = EP.uid(); it.part = part; map[old] = it.id; d.items.push(it); acts.push({ it: it, old: old }); st.add++;
+        it.id = EP.uid(); it.part = part; map[old] = it.id; if (mode === "merge") it.jfrom = nm + (used.length > 1 ? " — " + p.name : ""); d.items.push(it); acts.push({ it: it, old: old }); st.add++;
       });
     });
     acts.forEach(function (a) {
@@ -337,9 +345,8 @@
       if (!a.ex) return;
       var ex = a.ex, qk = EP.itemQk(ex) || 1, lump = function (t, q) { return { k: "+", d: t, n: "", l: "", b: "", h: "", q: String(EP.r3(q / qk)) }; };
       if (!(ex.meas || []).length) { var v = EP.ev(ex.q); ex.meas = []; if (v) ex.meas.push(lump("Quantity entered earlier", v * qk)); ex.q = ""; }
-      ex.meas.push({ k: "h", d: "From estimate: " + nm + (used.length > 1 ? " — " + a.pn : "") });
       var plain = rows.length && (it.qu || "") === (ex.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
-      if (plain) ex.meas = ex.meas.concat(rows); else ex.meas.push(lump("Quantity of this item in " + nm, src ? EP.itemQty(e.doc, src) : 0));
+      secAdd(ex, nm + (used.length > 1 ? " — " + a.pn : ""), plain ? rows : [lump("Quantity of this item in " + nm, src ? EP.itemQty(e.doc, src) : 0)], ex.jfrom || (S.est.cur && S.est.cur.doc === d && S.est.cur.name) || "this estimate");
     });
     return st;
   };
@@ -351,8 +358,8 @@
     var rows = from.meas || [], nm = from.b === "x" ? "NS item" + (from.x && from.x.desc ? " “" + String(from.x.desc).slice(0, 40) + "”" : "") : "item " + from.c;
     if (!(to.meas || []).length) { var v = EP.ev(to.q); to.meas = []; if (v) to.meas.push(lump("Quantity entered earlier", v * qk)); to.q = ""; }
     if (rows.length || fq) {
-      to.meas.push({ k: "h", d: "Merged from " + nm });
-      if (rows.length && (from.qu || "") === (to.qu || "") && !rows.some(function (r) { return r.k === "pc"; })) to.meas = to.meas.concat(rows); else to.meas.push(lump("Quantity of " + nm, fq));
+      var tn = to.b === "x" ? "this NS item" : "item " + to.c, keep = rows.length && (from.qu || "") === (to.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
+      secAdd(to, "merged from " + nm, keep ? rows : [lump("Quantity of " + nm, fq)], to.jfrom || tn + " (already here)");
     }
     d.items = d.items.filter(function (i) { return i.id !== from.id; });
     d.items.forEach(function (i) { (i.meas || []).forEach(function (r) { if (r.ref === from.id) r.ref = to.id; }); if (i.rchk && i.rchk.ref === from.id) i.rchk.ref = to.id; });
@@ -370,7 +377,7 @@
     if (!S.est.joinOpen) return h + '<p class="muted" style="margin:0">Bring the items and measurement sheets of other estimates here — each one as its own part, or merged into one part.</p><div class="row"><button type="button" class="btn sec sm" id="join-open">＋ Add other estimates…</button></div>';
     h += '<div class="panel copy-box" id="join-box"><div class="lbl">1. Tick the estimates to bring in</div><div style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px">' + others.map(function (e) { var T = EP.totals(e.doc); return '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" data-jsel="' + esc(e.id) + '"> <span class="grow">' + esc(e.name || "Untitled estimate") + '</span><span class="muted" style="font-size:12px">' + (e.doc.items || []).length + " items · ₹" + inr(T.a) + "</span></label>"; }).join("") + "</div>";
     h += '<div class="lbl">2. How to add them</div><label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="jmode" value="parts" checked> <span><strong>Separate parts</strong> — every estimate comes in as its own part (named after the estimate); the general abstract adds all parts.</span></label>';
-    h += '<label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="jmode" value="merge"> <span><strong>Merge into one part</strong> — the same SOR item is kept once and the measurements are added under a heading with the estimate\'s name.</span></label>';
+    h += '<label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="jmode" value="merge"> <span><strong>Merge into one part</strong> — the same SOR item is kept once; inside it the measurements stay in blocks — Part A, Part B … named after each estimate, each with its own sub-total — so they are easy to check and edit.</span></label>';
     h += '<label class="fld"><span class="lbl">Part to merge into (used only for “Merge into one part”)</span><select class="in" id="join-part">' + d.parts.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === curPart() ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + '<option value="__new">New part</option></select></label>';
     h += '<p class="muted" style="margin:0;font-size:13px">The other estimates are not changed. The header, GST and rate settings of this estimate apply to everything. To keep this estimate as it is, use “Copy” first and join into the copy.</p>';
     return h + '<div class="row" style="gap:8px"><button type="button" class="btn pri" id="join-go">Join into this estimate</button><button type="button" class="btn ghost" id="join-cancel">Cancel</button></div></div>';

@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z132
+- Merged measurements (join estimates → merge into one part, change item → merge, move to part → merge) are recorded in labelled blocks inside the item: *Part A — <estimate>*, *Part B — <estimate>* … each closed by a sub-total row, so every source can be checked and edited on its own.
+
 ## 2026.11.21-z131
 - Estimates: **Change this item / merge into another** button in every item's measurement card. Pick the new SOR item in the search box: the measurements are kept; if the picked item is already in that part, the measurements are merged into it under a heading and the old item is removed (links from other rows follow). A unit change is reported.
 - Move to part: when the target part already has the same item, choosing the part a second time merges the measurements instead of refusing.
