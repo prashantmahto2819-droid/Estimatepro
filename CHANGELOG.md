@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z139
+- General Abstract qty sheet shows **quantities only** (Sl, Description, Unit, Quantity, Remarks): item, quantity in each part, total quantity of the item. Cost columns and the cost total removed.
+
 ## 2026.11.21-z138
 - Excel export: **General Abstract qty** sheet (item-wise, part-wise). Every item once (same SOR code, or same NS description / unit / rate), then one row per part with Qty, Estimate cost (SOR) and Updated cost — blank where the part does not have the item — then the total of the item; TOTAL, GST and Grand total at the end. Linked by formulas to the Abstract sheet in the full workbook; also available alone under Export to Excel.
 
