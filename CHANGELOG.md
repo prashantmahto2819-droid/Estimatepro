@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z131
+- Estimates: **Change this item / merge into another** button in every item's measurement card. Pick the new SOR item in the search box: the measurements are kept; if the picked item is already in that part, the measurements are merged into it under a heading and the old item is removed (links from other rows follow). A unit change is reported.
+- Move to part: when the target part already has the same item, choosing the part a second time merges the measurements instead of refusing.
+
 ## 2026.11.21-z130
 - Estimates: **Join other estimates into this one** (Header, parts & GST). Two ways: *Separate parts* (each estimate becomes its own part, named after it) or *Merge into one part* (the same SOR / NS item is kept once; measurement rows are joined under a heading with the source estimate's name; linked rows are kept at their value). Source estimates are not changed.
 
