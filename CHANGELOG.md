@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z135
+- Estimates: **Undo / Redo** (buttons beside the estimate name, Ctrl+Z / Ctrl+Y outside a text box). Up to 40 steps per open estimate, kept in memory until the page is reloaded or another estimate is opened; typing in one field counts as one step. For going back after a reload use Versions & review.
+
 ## 2026.11.21-z134
 - Estimates: **merge one part into another** (Header, parts & GST → Parts → “Merge into…” + Merge, click twice). Items move to the chosen part; the same SOR / NS item is kept once and its measurements stay in blocks named after the parts with sub-totals; the emptied part is removed. Total does not change.
 
