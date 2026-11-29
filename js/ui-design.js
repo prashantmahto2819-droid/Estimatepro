@@ -340,10 +340,12 @@
   }
   window.DS = window.DS || {}; window.DS.ui = window.DS.ui || {}; window.DS.ui.mapItem = function (q) { return mapItem(q); };
   function measRows(q) { return q.rows.map(function (r) { var o = { k: r.deduction ? "-" : "+", d: r.description || "" }; if (r.nos != null && r.nos !== "") o.n = String(r.nos); if (r.length != null) o.l = String(r.length); if (r.breadth != null) o.b = String(r.breadth); if (r.depth != null) o.h = String(r.depth); return o; }); }
+  function nUnits() { var n = Math.round(+D.units || 1); return n >= 1 && n <= 9999 ? n : 1; }
   function tQty(res) {
     var est = S.est && S.est.cur, h = "";
     if (!D.dest) D.dest = "open";
     var vS = 0, vN = 0, nN = 0; res.quantities.forEach(function (q) { var m = mapItem(q), it = m && m.b && EP.item(m.b, m.c), qq = (+q.quantity || 0) * (m && m.f || 1); if (m && m.incl) return; if (it) vS += qq * (+it.sor || 0); else { vN += qq * (+q.rate || 0); nN++; } });
+    var nu = nUnits(); vS *= nu; vN *= nu;
     var pS = vS + vN > 0 ? Math.round(100 * vS / (vS + vN)) : 0;
     h += '<p class="small" style="margin:4px 0 8px"><b>' + (ctx().basis === "mix" ? "SOR + Non-SOR mix" : "🏛️ SOR first") + ":</b> " + pS + " % of the value from SOR items (₹" + inr(Math.round(vS)) + "), " + (100 - pS) + " % Non-SOR (₹" + inr(Math.round(vN)) + ", " + nN + " item" + (nN === 1 ? "" : "s") + ")" + (ctx().basis === "mix" ? ' — switch the <b>Estimate basis</b> above to “SOR first” for government works.' : " — the rest have no SOR item; the engineer may keep or replace them.") + "</p>";
     h += tableHtml({ columns: ["Item", "Unit", "Quantity", "Goes into the estimate as"], rows: res.quantities.map(function (q) { var m = mapItem(q), it = m && m.b && EP.item(m.b, m.c); return [q.description, q.unit, DS.core.pyround(q.quantity, 3), m && m.incl ? "— " + m.incl : m ? (EP.BOOKS[m.b].name + " " + m.c + (it ? " · ₹" + inr(it.sor) + "/" + it.unit : "") + (m.f ? " (" + DS.core.pyround(q.quantity * m.f, 3) + " " + (it ? it.unit : "") + ")" : "")) : "Non-SOR · indicative ₹" + inr(q.rate) + " (edit)"]; }) });
@@ -361,6 +363,7 @@
     if (D.dest === "open") h += partSel(est.doc);
     else if (D.dest === "other") { var oe = others.filter(function (x) { return x.id === D.destEst; })[0]; h += '<label class="fld"><span class="lbl">Estimate</span><select class="in" id="ds-destest">' + others.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === D.destEst ? " selected" : "") + ">" + esc(x.name || "Untitled estimate") + "</option>"; }).join("") + "</select></label>" + (oe ? partSel(oe.doc) : ""); }
     else h += '<label class="fld grow" style="min-width:240px"><span class="lbl">Name of the new estimate</span><input class="in" id="ds-newname" value="' + esc(D.newName || ("Design – " + res.title + (project() ? " – " + project() : "")).slice(0, 90)) + '"></label>';
+    h += '<label class="fld"><span class="lbl">Number of units (nos)</span><input class="in n" id="ds-units" type="number" min="1" step="1" style="width:110px" value="' + nUnits() + '" title="How many identical ' + esc(res.title) + ' are to be built — every quantity sent to the estimate is multiplied by this"></label>';
     h += '<label class="fld"><span class="lbl">CPWD items from</span><select class="in" id="ds-cpwd">' + [["cpwd23", "DSOR 2023"], ["cpwd", "DSR 2021"]].filter(function (x) { return EP.BOOKS[x[0]]; }).map(function (x) { return '<option value="' + x[0] + '"' + (D.cpwd === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></label><button type="button" class="btn pri" id="ds-addq"' + (D.adding ? " disabled" : "") + ">" + (D.adding ? "Adding…" : "➕ Add quantities (with measurements)") + "</button>" + updBtn + "</div></div>";
     if (D.added) h += '<div class="ds-msg" style="border-color:var(--ok)">✅ ' + esc(D.added) + ' <button type="button" class="linkbtn" id="ds-openest">Open the estimate →</button></div>';
     return h + '<p class="muted" style="font-size:12px">SOR-linked items use the schedule rate; an item already in the part gets the new measurement rows added to it (one item once per part). Others come in as Non-SOR items at the indicative rate — edit the rate or make an analysis. A new estimate gets your default header / firm.</p>';
@@ -368,7 +371,7 @@
   /* the part an earlier send of this design went to (if that part is still there) */
   function prevDesign(doc) { var L = ((doc && doc.designs) || []).filter(function (x) { return x.module === D.mid && doc.parts.some(function (p) { return p.id === x.part; }); }); return L.length ? L[L.length - 1] : null; }
   function applyQty(res, pid, update) {
-    var added = 0, merged = 0, removed = 0;
+    var added = 0, merged = 0, removed = 0, nu = nUnits();
     U.est.change(function (d) {
       var prev = update ? prevDesign(d) : null;
       if (prev) {   /* take out what the earlier send put in: items tagged with this design, its rows merged into other items; an untagged (older) send is recognised by its own "Design – …" part */
@@ -387,6 +390,7 @@
         var m = mapItem(q), rows = measRows(q);
         if (m && m.incl) return;
         if (m && m.f) rows = rows.map(function (r) { if (r.k === "h") return r; return Object.assign({}, r, { n: "(" + (r.n || "1") + ")*" + m.f }); });
+        if (nu > 1) rows = rows.map(function (r) { if (r.k === "h") return r; return Object.assign({}, r, { n: r.n && r.n !== "1" ? "(" + r.n + ")*" + nu : String(nu), d: (r.d ? r.d + " " : "") + "× " + nu + " nos" }); });
         if (m) {
           var ex = U.est.dupe(d, pid, m.b, m.c);
           if (ex) { ex.meas = (ex.meas || []).concat([{ k: "h", d: "From Design Studio: " + res.title, ds: D.mid }]).concat(ex.ds === D.mid ? rows : rows.map(function (r) { return Object.assign({}, r, { ds: D.mid }); })); merged++; return; }
@@ -394,7 +398,7 @@
         } else d.items.push({ id: EP.uid(), part: pid, ds: D.mid, b: "x", x: { desc: q.description, unit: q.unit, sor: q.rate ? String(DS.core.pyround(q.rate, 2)) : "", an: "", src: "Design Studio — indicative rate, replace with quotation / analysis" }, q: "", rem: q.note || "", meas: rows });
         added++;
       });
-      d.designs = (d.designs || []).concat([{ module: D.mid, mode: mode(), site: ctx().site, title: res.title, inputs: values(), status: res.status, at: new Date().toISOString(), part: pid }]);
+      d.designs = (d.designs || []).concat([{ module: D.mid, mode: mode(), site: ctx().site, title: res.title, inputs: values(), units: nu, status: res.status, at: new Date().toISOString(), part: pid }]);
     }, false);
     S.est.part = pid;
     return { added: added, merged: merged, removed: removed };
@@ -593,6 +597,7 @@
     if (t.id === "ds-newname") { D.newName = t.value; return; }
     if (t.id === "lg-q") { D.lgq = t.value; U.render(); return; }
     if (t.id === "ds-cpwd") { D.cpwd = t.value; U.render(); return; }
+    if (t.id === "ds-units") { D.units = Math.max(1, Math.round(+t.value || 1)); U.render(); return; }
     if (t.dataset.dsppl) { D.people[t.dataset.dsppl] = t.value; persist(); D.key = ""; U.render(); return; }
     if (t.id === "ds-saved") {
       var sv = savedList().filter(function (x) { return x.id === t.value; })[0]; if (!sv) { D.curSaved = null; return; }

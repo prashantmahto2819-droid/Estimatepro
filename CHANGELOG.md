@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z142
+- Design Studio → Quantities: **Number of units (nos)**. Every measurement row sent to the estimate gets “× N nos” (the No. column is multiplied), the SOR / Non-SOR value shown is for all units, and the number is stored with the design in the estimate. Works with Add quantities and Update the estimate, for every module.
+
 ## 2026.11.21-z141
 - Excel export: **Combined Abstract** (all parts together, each item once; Qty linked to the item total of General Abstract qty; SOR and updated rate / amount; TOTAL, GST, Grand total) and **Combined General Abstract** (linked to it, with Say ₹ in lakh). Where the rate of an item differs between parts, the amount is the sum of the parts and the average rate is shown with a remark. New download “Combined abstract (all parts as one)” gives the three linked sheets.
 
