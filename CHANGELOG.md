@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z141
+- Excel export: **Combined Abstract** (all parts together, each item once; Qty linked to the item total of General Abstract qty; SOR and updated rate / amount; TOTAL, GST, Grand total) and **Combined General Abstract** (linked to it, with Say ₹ in lakh). Where the rate of an item differs between parts, the amount is the sum of the parts and the average rate is shown with a remark. New download “Combined abstract (all parts as one)” gives the three linked sheets.
+
 ## 2026.11.21-z140
 - Added the missing database script **supabase/workflow.sql** that the Versions & review, History and Reviews screens ask for: estimate_versions, estimate_audit, est_reviews, est_review_steps, rate_log, team_members.level and the functions save_version, review_submit, review_act, review_copy, set_member_level. Additive only; safe to run again. Owner must run it once in Supabase → SQL Editor.
 

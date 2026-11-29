@@ -297,17 +297,20 @@
   }
 
   /* ---------- General abstract of quantity: every item once, its quantity and cost in each part, total of the item; grand total at the end ---------- */
+  function itemGroups(doc) {
+    var nz = function (t) { return String(t || "").replace(/\s+/g, " ").trim().toLowerCase(); }, G = {}, order = [];
+    doc.parts.forEach(function (p) { itemsOf(doc, p).forEach(function (it) {
+      var inf = EP.itemInfo(it), k = it.b === "x" ? "x|" + nz(inf.desc) + "|" + nz(inf.unit) : it.b + "|" + it.c;
+      if (!G[k]) { G[k] = { k: k, inf: inf, by: {}, all: [] }; order.push(k); } (G[k].by[p.id] = G[k].by[p.id] || []).push(it); G[k].all.push(it);
+    }); });
+    return order.map(function (k) { return G[k]; });
+  }
   function generalQty(wb, doc, ctx, linked) {
     var n = 5, ws = wb.sheet("General Abstract qty", { cols: [7, 50, 9, 15, 24] }), r = 0;
     r = header(ws, r, n, doc, "GENERAL ABSTRACT OF QUANTITY", "");
     r = heads(ws, r, ["Sl. No.", "Description", "Unit", "Quantity", "Remarks"]);
-    var nz = function (t) { return String(t || "").replace(/\s+/g, " ").trim().toLowerCase(); }, G = {}, order = [];
-    doc.parts.forEach(function (p) { itemsOf(doc, p).forEach(function (it) {
-      var inf = EP.itemInfo(it), k = it.b === "x" ? "x|" + nz(inf.desc) + "|" + nz(inf.unit) : it.b + "|" + it.c;
-      if (!G[k]) { G[k] = { inf: inf, by: {} }; order.push(k); } (G[k].by[p.id] = G[k].by[p.id] || []).push(it);
-    }); });
-    order.forEach(function (k, gi) {
-      var g0 = G[k];
+    ctx.gqTot = ctx.gqTot || {};
+    itemGroups(doc).forEach(function (g0, gi) {
       ws.set(r, 0, gi + 1, X.S.center); ws.set(r, 1, g0.inf.desc, X.S.text); ws.set(r, 2, "", X.S.text); ws.set(r, 3, "", X.S.text); ws.set(r, 4, g0.inf.src || "", X.S.text);
       ws.height(r, H(String(g0.inf.desc || "").length, 50)); r++;
       var first = r, tq = 0;
@@ -318,8 +321,56 @@
         if (L.length) ws.set(r, 3, EP.r3(q), X.S.qty, c.length && c.every(Boolean) ? c.join("+") : null); else ws.set(r, 3, "", X.S.text);
         ws.set(r, 4, L.map(function (it) { return it.rem; }).filter(Boolean).join("; "), X.S.text); r++;
       });
-      ws.set(r, 0, "", X.S.text); ws.set(r, 1, "Total", X.S.btext); ws.set(r, 2, g0.inf.unit, X.S.center); ws.set(r, 3, EP.r3(tq), X.S.bqty, "SUM(D" + (first + 1) + ":D" + r + ")"); ws.set(r, 4, "", X.S.text); r++;
+      ws.set(r, 0, "", X.S.text); ws.set(r, 1, "Total", X.S.btext); ws.set(r, 2, g0.inf.unit, X.S.center); ws.set(r, 3, EP.r3(tq), X.S.bqty, "SUM(D" + (first + 1) + ":D" + r + ")"); ws.set(r, 4, "", X.S.text); ctx.gqTot[g0.k] = r; r++;
     });
+    footer(ws, r, n, doc);
+  }
+
+  /* ---------- Combined abstract: all parts together, every item once, quantity = its total in "General Abstract qty" ---------- */
+  function combinedAbstract(wb, doc, ctx, linked) {
+    var n = 9, ws = wb.sheet("Combined Abstract", { cols: [6, 46, 7, 11, 11, 14, 11, 14, 20] }), r = 0, g = (+doc.gst || 0);
+    r = header(ws, r, n, doc, "COMBINED ABSTRACT OF COST (ALL PARTS)", "");
+    ["Sl. No.", "Description", "Unit", "Qty", "Estimate (SOR)", "", "Updated cost", "", "Remarks"].forEach(function (l, c) { ws.set(r, c, l, X.S.head); ws.set(r + 1, c, "", X.S.head); });
+    ws.set(r + 1, 4, "Rate (₹)", X.S.head); ws.set(r + 1, 5, "Amount (₹)", X.S.head); ws.set(r + 1, 6, "Rate (₹)", X.S.head); ws.set(r + 1, 7, "Amount (₹)", X.S.head);
+    [0, 1, 2, 3, 8].forEach(function (c) { ws.merge(r, c, r + 1, c); }); ws.merge(r, 4, r, 5); ws.merge(r, 6, r, 7); r += 2;
+    var first = r, TS = 0, TA = 0, eq = function (a, b) { return Math.abs((+a || 0) - (+b || 0)) < 0.005; };
+    itemGroups(doc).forEach(function (g0, gi) {
+      var L = g0.all.map(function (it) { return EP.lineRates(doc, it); }), Q = 0, sa = 0, aa = 0, R = r + 1;
+      L.forEach(function (x) { Q += x.q || 0; sa += x.sa || 0; aa += x.aa || 0; }); Q = EP.r3(Q);
+      var sU = L.every(function (x) { return eq(x.s, L[0].s); }), aU = L.every(function (x) { return eq(x.a, L[0].a); });
+      var sR = sU ? L[0].s : (Q ? EP.r2(sa / Q) : 0), aR = aU ? L[0].a : (Q ? EP.r2(aa / Q) : 0);
+      var sAmt = sU ? EP.r2(Q * (+sR || 0)) : EP.r2(sa), aAmt = aU ? EP.r2(Q * (+aR || 0)) : EP.r2(aa), it0 = g0.all[0];
+      var cells = function (col) { return g0.all.map(function (it) { return ctx.absRow[it.id] != null ? "Abstract!" + col + (ctx.absRow[it.id] + 1) : null; }); }, ok = function (c) { return linked && c.length && c.every(Boolean); };
+      ws.set(r, 0, gi + 1, X.S.center); ws.set(r, 1, g0.inf.desc, X.S.text); ws.set(r, 2, g0.inf.unit, X.S.center);
+      ws.set(r, 3, Q, X.S.qty, ctx.gqTot && ctx.gqTot[g0.k] != null ? q("General Abstract qty") + "!D" + (ctx.gqTot[g0.k] + 1) : null);
+      ws.set(r, 4, sR, X.S.num, sU && linked && ctx.absRow[it0.id] != null ? "Abstract!E" + (ctx.absRow[it0.id] + 1) : null);
+      ws.set(r, 5, sAmt, X.S.num, sU ? "ROUND(D" + R + "*E" + R + ",2)" : (ok(cells("F")) ? cells("F").join("+") : null));
+      ws.set(r, 6, aR, X.S.num, aU && linked && ctx.absRow[it0.id] != null ? "Abstract!G" + (ctx.absRow[it0.id] + 1) : null);
+      ws.set(r, 7, aAmt, X.S.num, aU ? "ROUND(D" + R + "*G" + R + ",2)" : (ok(cells("H")) ? cells("H").join("+") : null));
+      var rems = []; g0.all.forEach(function (it) { if (it.rem && rems.indexOf(it.rem) < 0) rems.push(it.rem); });
+      ws.set(r, 8, g0.inf.src + (rems.length ? " — " + rems.join("; ") : "") + (!sU || !aU ? " — rate differs between parts: average rate shown, amount is the sum of the parts" : ""), X.S.text);
+      ws.height(r, H(String(g0.inf.desc || "").length, 46)); TS += sAmt; TA += aAmt; r++;
+    });
+    var last = r, tr = r + 1; TS = EP.r2(TS); TA = EP.r2(TA);
+    ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 4, "Rs.", X.S.btext); ws.set(r, 5, TS, X.S.bnum, last > first ? "SUM(F" + (first + 1) + ":F" + last + ")" : null); ws.set(r, 6, "Rs.", X.S.btext); ws.set(r, 7, TA, X.S.bnum, last > first ? "SUM(H" + (first + 1) + ":H" + last + ")" : null); box(ws, r, n);
+    ctx.combTot = r; ctx.combVal = { s: TS, a: TA }; r++;
+    ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 5, EP.r2(TS * g / 100), X.S.num, "F" + tr + "*" + g + "/100"); ws.set(r, 7, EP.r2(TA * g / 100), X.S.num, "H" + tr + "*" + g + "/100"); box(ws, r, n); r++;
+    ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 5, EP.r2(TS * (1 + g / 100)), X.S.bnum, "F" + tr + "+F" + (tr + 1)); ws.set(r, 7, EP.r2(TA * (1 + g / 100)), X.S.bnum, "H" + tr + "+H" + (tr + 1)); box(ws, r, n); r++;
+    footer(ws, r, n, doc);
+  }
+  /* ---------- General abstract of the combined abstract ---------- */
+  function combinedGeneral(wb, doc, ctx) {
+    var n = 5, ws = wb.sheet("Combined General Abstract", { cols: [7, 42, 18, 18, 22] }), r = 0, g = (+doc.gst || 0), V = ctx.combVal || { s: 0, a: 0 }, src = q("Combined Abstract") + "!";
+    r = header(ws, r, n, doc, "GENERAL ABSTRACT OF COST (COMBINED)", "");
+    r = heads(ws, r, ["Sl. No.", "Description", "Estimate cost (SOR) ₹", "Updated cost ₹", "Remarks"]);
+    var tr = r + 1, gs = EP.r2(V.s * g / 100), ga = EP.r2(V.a * g / 100);
+    ws.set(r, 0, 1, X.S.center); ws.set(r, 1, "Cost of work as per combined abstract (all parts: " + doc.parts.map(function (p) { return p.name; }).join(", ") + ")", X.S.text);
+    ws.set(r, 2, V.s, X.S.num, ctx.combTot != null ? src + "F" + (ctx.combTot + 1) : null); ws.set(r, 3, V.a, X.S.num, ctx.combTot != null ? src + "H" + (ctx.combTot + 1) : null); ws.set(r, 4, "", X.S.text);
+    ws.height(r, H(60 + doc.parts.map(function (p) { return p.name; }).join(", ").length, 42)); r++;
+    ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 2, V.s, X.S.bnum, "C" + tr); ws.set(r, 3, V.a, X.S.bnum, "D" + tr); box(ws, r, n); r++;
+    ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 2, gs, X.S.num, "C" + (tr + 1) + "*" + g + "/100"); ws.set(r, 3, ga, X.S.num, "D" + (tr + 1) + "*" + g + "/100"); box(ws, r, n); r++;
+    ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 2, EP.r2(V.s + gs), X.S.bnum, "C" + (tr + 1) + "+C" + (tr + 2)); ws.set(r, 3, EP.r2(V.a + ga), X.S.bnum, "D" + (tr + 1) + "+D" + (tr + 2)); box(ws, r, n); r++;
+    ws.set(r, 1, "Say (₹ in lakh)", X.S.text); ws.set(r, 2, EP.r2((V.s + gs) / 1e5), X.S.num, "ROUND(C" + (tr + 3) + "/100000,2)"); ws.set(r, 3, EP.r2((V.a + ga) / 1e5), X.S.num, "ROUND(D" + (tr + 3) + "/100000,2)"); box(ws, r, n); r++;
     footer(ws, r, n, doc);
   }
 
@@ -385,7 +436,8 @@
   EP.buildWorkbook = function (doc, which) {
     X = window.XW; var wb = X.book(), ctx = { qtyRow: {}, anRow: {}, partTot: {}, absRow: {} }, all = which === "all";
     // Build hidden-order: Measurement and Analysis first so the abstract can link to them.
-    if (all) { measurement(wb, doc, ctx); analysis(wb, doc, ctx); abstract(wb, doc, ctx, true); general(wb, doc, ctx, true); summary(wb, doc); boq(wb, doc, ctx, true); generalQty(wb, doc, ctx, true); }
+    if (all) { measurement(wb, doc, ctx); analysis(wb, doc, ctx); abstract(wb, doc, ctx, true); general(wb, doc, ctx, true); summary(wb, doc); boq(wb, doc, ctx, true); generalQty(wb, doc, ctx, true); combinedAbstract(wb, doc, ctx, true); combinedGeneral(wb, doc, ctx); }
+    else if (which === "comb") { generalQty(wb, doc, ctx, false); combinedAbstract(wb, doc, ctx, false); combinedGeneral(wb, doc, ctx); }
     else if (which === "genq") generalQty(wb, doc, ctx, false);
     else if (which === "sum") summary(wb, doc);
     else if (which === "meas") measurement(wb, doc, ctx);
