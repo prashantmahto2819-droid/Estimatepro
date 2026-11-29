@@ -361,12 +361,25 @@
     if (!(to.meas || []).length) { var v = EP.ev(to.q); to.meas = []; if (v) to.meas.push(lump("Quantity entered earlier", v * qk)); to.q = ""; }
     if (rows.length || fq) {
       var same = from.b === to.b && from.b !== "x" && from.c === to.c, tn = same ? "Sl " + ((lab && lab[to.id]) || EP.slOf(d, to)) : to.b === "x" ? "this NS item" : "item " + to.c, keep = rows.length && (from.qu || "") === (to.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
-      secAdd(to, same ? "earlier Sl " + ((lab && lab[from.id]) || EP.slOf(d, from)) : "merged from " + nm, keep ? rows : [lump("Quantity of " + nm, fq)], to.jfrom || (same ? tn : tn + " (already here)"));
+      secAdd(to, lab && lab.t2 ? lab.t2 : same ? "earlier Sl " + ((lab && lab[from.id]) || EP.slOf(d, from)) : "merged from " + nm, keep ? rows : [lump("Quantity of " + nm, fq)], to.jfrom || (lab && lab.t1) || (same ? tn : tn + " (already here)"));
     }
     d.items = d.items.filter(function (i) { return i.id !== from.id; });
     d.items.forEach(function (i) { (i.meas || []).forEach(function (r) { if (r.ref === from.id) r.ref = to.id; }); if (i.rchk && i.rchk.ref === from.id) i.rchk.ref = to.id; });
     var u1 = from.b === "x" ? (from.x || {}).unit : EP.itemInfo(from).unit, u2 = to.b === "x" ? (to.x || {}).unit : EP.itemInfo(to).unit;
     return { unitDiff: String(u1 || "").toLowerCase() !== String(u2 || "").toLowerCase() ? (u1 || "?") + " → " + (u2 || "?") : "" };
+  };
+  /* join one part of this estimate into another: same items are merged (Part A, Part B … blocks named after the parts), the rest are moved */
+  U.mergeParts = function (d, fromId, toId) {
+    var ix = function (id) { return d.parts.map(function (p) { return p.id; }).indexOf(id); }, pf = d.parts[ix(fromId)], pt = d.parts[ix(toId)], st = { moved: 0, merged: 0 };
+    if (!pf || !pt || pf === pt) return st;
+    var t1 = pt.name + (pt.name === pf.name ? " (part " + (ix(toId) + 1) + ")" : ""), t2 = pf.name + (pt.name === pf.name ? " (part " + (ix(fromId) + 1) + ")" : "");
+    d.items.filter(function (i) { return i.part === fromId; }).forEach(function (it) {
+      var ex = sameItem(d, toId, it);
+      if (ex) { U.mergeItems(d, it, ex, { t1: t1, t2: t2 }); st.merged++; } else { it.part = toId; if (!it.jfrom) it.jfrom = t2; st.moved++; }
+    });
+    d.items.forEach(function (i) { if (i.part === toId && !i.jfrom) i.jfrom = t1; });
+    d.parts = d.parts.filter(function (p) { return p.id !== fromId; });
+    return st;
   };
   function twinsOf(d, it) { return it.b === "x" ? [] : d.items.filter(function (i) { return i.id !== it.id && i.part === it.part && i.b === it.b && i.c === it.c; }); }
   function dupGroups(d, pid) { var g = {}, out = []; EP.partItems(d, pid).forEach(function (i) { if (i.b === "x") return; var k = i.b + "|" + i.c; (g[k] = g[k] || []).push(i); }); Object.keys(g).forEach(function (k) { if (g[k].length > 1) out.push(g[k]); }); return out; }
@@ -411,7 +424,7 @@
     h += '<h3>Signatures printed at the foot of each sheet</h3><div class="grid3">' + d.signs.map(function (s, i) { return '<div class="fld"><input class="in" id="sg-' + i + '-t" data-sg="' + i + '|title" value="' + esc(s.title) + '" placeholder="Designation" aria-label="Designation ' + (i + 1) + '"' + R + '><input class="in" id="sg-' + i + '-p" data-sg="' + i + '|place" value="' + esc(s.place) + '" placeholder="Place / office" aria-label="Place ' + (i + 1) + '"' + R + "></div>"; }).join("") + "</div>";
     h += '<h3>Rates & tax</h3><div class="grid2"><label class="fld"><span class="lbl">GST %</span><input class="in n" id="doc-gst" data-doc="gst" value="' + esc(d.gst) + '"' + R + '></label><label class="fld"><span class="lbl">Updated rate comes from</span><select class="in" data-doc="basis"' + R + '><option value="an"' + (d.basis !== "sor" ? " selected" : "") + '>Rate analysis with current basic rates (recommended)</option><option value="sor"' + (d.basis === "sor" ? " selected" : "") + ">SOR rate (unless an entered rate exists)</option></select></label></div>";
     if (U.rfSettings) h += U.rfSettings(d, !!R);
-    h += '<h3>Parts</h3><p class="muted" style="margin:0">Each part gets its own measurement and abstract; the general abstract adds all parts.</p><div class="parts">' + d.parts.map(function (p) { var n = EP.partItems(d, p.id).length; return '<div class="row"><input class="in grow" id="pn-' + esc(p.id) + '" data-pname="' + esc(p.id) + '" value="' + esc(p.name) + '" aria-label="Part name"' + R + '><span class="muted">' + n + " items</span>" + (!R && d.parts.length > 1 ? '<button class="btn ghost sm" data-pdel="' + esc(p.id) + '">' + (n ? "Delete part & its items" : "Delete") + "</button>" : "") + "</div>"; }).join("") + "</div>" + (R ? "" : '<div class="row"><button type="button" class="btn sec sm" id="add-part">+ Add part</button><span class="grow"></span><button type="button" class="btn ghost" id="save-def">Use this header for my new estimates</button></div>');
+    h += '<h3>Parts</h3><p class="muted" style="margin:0">Each part gets its own measurement and abstract; the general abstract adds all parts.</p><div class="parts">' + d.parts.map(function (p) { var n = EP.partItems(d, p.id).length; return '<div class="row"><input class="in grow" id="pn-' + esc(p.id) + '" data-pname="' + esc(p.id) + '" value="' + esc(p.name) + '" aria-label="Part name"' + R + '><span class="muted">' + n + " items</span>" + (!R && d.parts.length > 1 ? '<select class="in" style="width:auto;max-width:230px" id="pm-' + esc(p.id) + '" aria-label="Merge this part into"><option value="">Merge into…</option>' + d.parts.filter(function (o) { return o.id !== p.id; }).map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + " (" + (d.parts.indexOf(o) + 1) + ")</option>"; }).join("") + '</select><button type="button" class="btn sec sm" data-pmgo="' + esc(p.id) + '">Merge</button><button class="btn ghost sm" data-pdel="' + esc(p.id) + '">' + (n ? "Delete part & its items" : "Delete") + "</button>" : "") + "</div>"; }).join("") + "</div>" + (!R && d.parts.length > 1 ? '<p class="muted" style="margin:0;font-size:13px">To make one part out of several: choose “Merge into…” on a part and press Merge. Its items go to the chosen part; the same SOR item is kept once and its measurements stay in blocks (Part A, Part B … named after the parts) with sub-totals.</p>' : "") + (R ? "" : '<div class="row"><button type="button" class="btn sec sm" id="add-part">+ Add part</button><span class="grow"></span><button type="button" class="btn ghost" id="save-def">Use this header for my new estimates</button></div>');
     if (!R) h += joinBox(d);
     return h + "</div>";
   }
@@ -576,6 +589,9 @@
     if (ds.repl) { var ri = findItem(ds.repl); if (!ri) return; S.est.repl = ds.repl; S.est.part = ri.part; S.est.addQ = ""; U.render(); setTimeout(function () { var q = document.getElementById("add-q"); if (q) { q.scrollIntoView({ block: "center" }); q.focus(); } }, 40); return; }
     if (ds.mrgtw) { var keepIt = findItem(ds.mrgtw); if (!keepIt) return; var nT = 0, lb = {}; d.items.forEach(function (i) { lb[i.id] = EP.slOf(d, i); }); change(function (dd) { twinsOf(dd, keepIt).forEach(function (x) { U.mergeItems(dd, x, keepIt, lb); nT++; }); }, false); S.est.open = {}; S.est.open[keepIt.id] = true; U.render(); U.toast("Merged " + nT + " item" + (nT > 1 ? "s" : "") + " into " + keepIt.c + " — see Part A, Part B … in its measurement"); return; }
     if (t.id === "dup-merge") { var nG = 0, pidM = curPart(), lb2 = {}; d.items.forEach(function (i) { lb2[i.id] = EP.slOf(d, i); }); change(function (dd) { dupGroups(dd, pidM).forEach(function (g) { g.slice(1).forEach(function (x) { U.mergeItems(dd, x, g[0], lb2); }); nG++; }); }, false); S.est.open = {}; U.render(); U.toast("Merged the same items of " + nG + " SOR code" + (nG > 1 ? "s" : "") + " — each keeps its measurements as Part A, Part B …"); return; }
+    if (ds.pmgo) { var sel = document.getElementById("pm-" + ds.pmgo), toP = sel && sel.value; if (!toP) { U.toast("Choose the part to merge into first"); return; }
+      if (t.dataset.confirm !== toP) { t.dataset.confirm = toP; t.textContent = "Click again to merge"; return; }
+      var ms; change(function (dd) { ms = U.mergeParts(dd, ds.pmgo, toP); }, false); S.est.part = toP; U.render(); U.toast("Parts joined: " + ms.moved + " items moved, " + ms.merged + " merged with the same item"); return; }
     if (t.id === "repl-cancel") { S.est.repl = null; U.render(); return; }
     if (t.id === "join-open") { S.est.joinOpen = true; U.render(); return; }
     if (t.id === "join-cancel") { S.est.joinOpen = false; U.render(); return; }

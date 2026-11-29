@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z134
+- Estimates: **merge one part into another** (Header, parts & GST → Parts → “Merge into…” + Merge, click twice). Items move to the chosen part; the same SOR / NS item is kept once and its measurements stay in blocks named after the parts with sub-totals; the emptied part is removed. Total does not change.
+
 ## 2026.11.21-z133
 - Estimates: when the same SOR item is in one part more than once, a bar above the list offers **Merge same items** (all such codes at once) and every such item has **Merge the other … into this item**. Measurements are kept as Part A — Sl 1, Part B — earlier Sl 2 … with sub-totals; the total does not change.
 - Change item: picking the item's own code when a second copy exists now merges into that copy instead of saying "nothing changed".
