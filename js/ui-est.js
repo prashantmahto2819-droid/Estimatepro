@@ -308,6 +308,63 @@
   }
 
 
+  /* ----- join other estimates into this one: each as its own part(s), or merged into one part ----- */
+  function sameItem(d, part, it) {
+    if (it.b !== "x") return dupe(d, part, it.b, it.c);
+    var nz = function (t) { return String(t || "").replace(/\s+/g, " ").trim().toLowerCase(); }, x = it.x || {};
+    return (d.items || []).filter(function (i) { return i.part === part && i.b === "x" && i.x && ((x.libId && i.x.libId === x.libId) || (nz(i.x.desc) === nz(x.desc) && nz(i.x.unit) === nz(x.unit) && String(i.x.sor) === String(x.sor))); })[0] || null;
+  }
+  U.joinEstimate = function (d, e, mode, tp) {
+    var s = JSON.parse(JSON.stringify(e.doc)), map = {}, pmap = {}, acts = [], st = { add: 0, merge: 0, parts: 0 }, nm = e.name || "Estimate";
+    var used = (s.parts || []).filter(function (p) { return (s.items || []).some(function (i) { return i.part === p.id; }); });
+    if (mode !== "merge") used.forEach(function (p) { var id = EP.uid(); pmap[p.id] = id; d.parts.push({ id: id, name: nm + (used.length > 1 ? " — " + p.name : "") }); st.parts++; });
+    used.forEach(function (p) {
+      (s.items || []).filter(function (i) { return i.part === p.id; }).forEach(function (it) {
+        var part = mode === "merge" ? tp : pmap[p.id], ex = mode === "merge" ? sameItem(d, part, it) : null, old = it.id;
+        if (ex) { map[old] = ex.id; acts.push({ it: it, ex: ex, old: old, pn: p.name }); st.merge++; return; }
+        it.id = EP.uid(); it.part = part; map[old] = it.id; d.items.push(it); acts.push({ it: it, old: old }); st.add++;
+      });
+    });
+    acts.forEach(function (a) {
+      var it = a.it, rows = it.meas || [];
+      var src = (e.doc.items || []).filter(function (i) { return i.id === a.old; })[0];
+      /* merged: a row linked to another item would now follow the joined total of that item, so it is kept as the value it had */
+      if (mode === "merge") rows = it.meas = rows.map(function (r, i) { if (r.k !== "ref" && r.k !== "refm") return r; var q0 = src && src.meas && src.meas[i] ? EP.rowQty(e.doc, src.meas[i], 0, src) || 0 : 0; return { k: r.k === "refm" ? "-" : "+", d: (r.d || "Linked quantity") + " (value as in " + nm + ")", n: "", l: "", b: "", h: "", q: String(EP.r3(q0)) }; });
+      else rows.forEach(function (r) { if (r.ref) r.ref = map[r.ref] || ""; });
+      if (it.rchk && it.rchk.ref) it.rchk.ref = map[it.rchk.ref] || "";
+      if (!a.ex) return;
+      var ex = a.ex, qk = EP.itemQk(ex) || 1, lump = function (t, q) { return { k: "+", d: t, n: "", l: "", b: "", h: "", q: String(EP.r3(q / qk)) }; };
+      if (!(ex.meas || []).length) { var v = EP.ev(ex.q); ex.meas = []; if (v) ex.meas.push(lump("Quantity entered earlier", v * qk)); ex.q = ""; }
+      ex.meas.push({ k: "h", d: "From estimate: " + nm + (used.length > 1 ? " — " + a.pn : "") });
+      var plain = rows.length && (it.qu || "") === (ex.qu || "") && !rows.some(function (r) { return r.k === "pc"; });
+      if (plain) ex.meas = ex.meas.concat(rows); else ex.meas.push(lump("Quantity of this item in " + nm, src ? EP.itemQty(e.doc, src) : 0));
+    });
+    return st;
+  };
+  function joinBox(d) {
+    var cur = S.est.cur, others = (S.est.list || []).filter(function (e) { return e.id !== cur.id; });
+    var h = '<h3>Join other estimates into this one</h3>';
+    if (!others.length) return h + '<p class="muted" style="margin:0">There is no other estimate in this list to join.</p>';
+    if (!S.est.joinOpen) return h + '<p class="muted" style="margin:0">Bring the items and measurement sheets of other estimates here — each one as its own part, or merged into one part.</p><div class="row"><button type="button" class="btn sec sm" id="join-open">＋ Add other estimates…</button></div>';
+    h += '<div class="panel copy-box" id="join-box"><div class="lbl">1. Tick the estimates to bring in</div><div style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px">' + others.map(function (e) { var T = EP.totals(e.doc); return '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" data-jsel="' + esc(e.id) + '"> <span class="grow">' + esc(e.name || "Untitled estimate") + '</span><span class="muted" style="font-size:12px">' + (e.doc.items || []).length + " items · ₹" + inr(T.a) + "</span></label>"; }).join("") + "</div>";
+    h += '<div class="lbl">2. How to add them</div><label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="jmode" value="parts" checked> <span><strong>Separate parts</strong> — every estimate comes in as its own part (named after the estimate); the general abstract adds all parts.</span></label>';
+    h += '<label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="jmode" value="merge"> <span><strong>Merge into one part</strong> — the same SOR item is kept once and the measurements are added under a heading with the estimate\'s name.</span></label>';
+    h += '<label class="fld"><span class="lbl">Part to merge into (used only for “Merge into one part”)</span><select class="in" id="join-part">' + d.parts.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === curPart() ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + '<option value="__new">New part</option></select></label>';
+    h += '<p class="muted" style="margin:0;font-size:13px">The other estimates are not changed. The header, GST and rate settings of this estimate apply to everything. To keep this estimate as it is, use “Copy” first and join into the copy.</p>';
+    return h + '<div class="row" style="gap:8px"><button type="button" class="btn pri" id="join-go">Join into this estimate</button><button type="button" class="btn ghost" id="join-cancel">Cancel</button></div></div>';
+  }
+  function joinGo() {
+    var box = document.getElementById("join-box"); if (!box) return;
+    var ids = [].slice.call(box.querySelectorAll("[data-jsel]:checked")).map(function (x) { return x.dataset.jsel; }), mode = (box.querySelector("input[name=jmode]:checked") || {}).value || "parts", tp = (document.getElementById("join-part") || {}).value;
+    if (!ids.length) { U.toast("Tick at least one estimate"); return; }
+    var tot = { add: 0, merge: 0, parts: 0 };
+    change(function (d) {
+      if (mode === "merge" && tp === "__new") { tp = EP.uid(); d.parts.push({ id: tp, name: "Part " + String.fromCharCode(65 + d.parts.length) }); }
+      ids.forEach(function (id) { var e = S.est.list.filter(function (x) { return x.id === id; })[0]; if (!e) return; var r = U.joinEstimate(d, e, mode, tp); tot.add += r.add; tot.merge += r.merge; tot.parts += r.parts; });
+      S.est.joinOpen = false;
+    });
+    U.toast(mode === "merge" ? "Joined: " + tot.add + " items added, " + tot.merge + " merged with items already in the part" : "Joined: " + tot.parts + " parts added with " + tot.add + " items");
+  }
   /* ----- header, parts, GST ----- */
   function viewHeader(d) {
     var R = ro() ? " disabled" : "", hd = d.header;
@@ -318,6 +375,7 @@
     h += '<h3>Rates & tax</h3><div class="grid2"><label class="fld"><span class="lbl">GST %</span><input class="in n" id="doc-gst" data-doc="gst" value="' + esc(d.gst) + '"' + R + '></label><label class="fld"><span class="lbl">Updated rate comes from</span><select class="in" data-doc="basis"' + R + '><option value="an"' + (d.basis !== "sor" ? " selected" : "") + '>Rate analysis with current basic rates (recommended)</option><option value="sor"' + (d.basis === "sor" ? " selected" : "") + ">SOR rate (unless an entered rate exists)</option></select></label></div>";
     if (U.rfSettings) h += U.rfSettings(d, !!R);
     h += '<h3>Parts</h3><p class="muted" style="margin:0">Each part gets its own measurement and abstract; the general abstract adds all parts.</p><div class="parts">' + d.parts.map(function (p) { var n = EP.partItems(d, p.id).length; return '<div class="row"><input class="in grow" id="pn-' + esc(p.id) + '" data-pname="' + esc(p.id) + '" value="' + esc(p.name) + '" aria-label="Part name"' + R + '><span class="muted">' + n + " items</span>" + (!R && d.parts.length > 1 ? '<button class="btn ghost sm" data-pdel="' + esc(p.id) + '">' + (n ? "Delete part & its items" : "Delete") + "</button>" : "") + "</div>"; }).join("") + "</div>" + (R ? "" : '<div class="row"><button type="button" class="btn sec sm" id="add-part">+ Add part</button><span class="grow"></span><button type="button" class="btn ghost" id="save-def">Use this header for my new estimates</button></div>');
+    if (!R) h += joinBox(d);
     return h + "</div>";
   }
 
@@ -470,6 +528,9 @@
       var an0 = EP.anOf(b, c); if (an0 && an0.far != null) { if (S.anchk) S.anchk.open[id] = true; U.render(); U.toast("Check the analysis: MoRTH analysis differs " + (an0.far >= 0 ? "+" : "") + an0.far + "% from the SOR rate — it is opened below"); return; }
       U.render(); return; }
     if (t.id === "add-x") { var xid = EP.uid(); change(function () { d.items.push({ id: xid, part: curPart(), b: "x", x: { desc: "", unit: "", sor: "", an: "", src: "As per market quote" }, q: "", rem: "", meas: [] }); }); S.est.open = {}; S.est.open[xid] = true; U.render(); setTimeout(function () { var n = document.getElementById("x-desc-" + xid); if (n) n.focus(); }, 60); return; }
+    if (t.id === "join-open") { S.est.joinOpen = true; U.render(); return; }
+    if (t.id === "join-cancel") { S.est.joinOpen = false; U.render(); return; }
+    if (t.id === "join-go") { joinGo(); return; }
     if (t.id === "add-part") { change(function () { var n = d.parts.length, id = EP.uid(); d.parts.push({ id: id, name: "Part " + String.fromCharCode(65 + n) }); S.est.part = id; }); return; }
     if (ds.pdel) { if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Click again to delete"; return; } change(function () { d.parts = d.parts.filter(function (p) { return p.id !== ds.pdel; }); d.items = d.items.filter(function (i) { return i.part !== ds.pdel; }); }); return; }
     if (ds.qcvp) { var qv = ds.qcvp.split("|"); S.est.cvOpen = qv[0]; change(function () { var it = findItem(qv[0]); if (!it) return; var iu = EP.itemInfo(it).unit; if (qv[1] === "") { delete it.qu; delete it.qk; delete it.qsz; return; } it.qu = qv[1]; var one = EP.units.conv(1, iu, qv[1]); it.qsz = String(+one.toPrecision(7)); it.qk = String(1 / one); }); return; }

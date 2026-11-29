@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z130
+- Estimates: **Join other estimates into this one** (Header, parts & GST). Two ways: *Separate parts* (each estimate becomes its own part, named after it) or *Merge into one part* (the same SOR / NS item is kept once; measurement rows are joined under a heading with the source estimate's name; linked rows are kept at their value). Source estimates are not changed.
+
 ## 2026.11.21-z129
 - 3D toolbar: '🌍 Ground' toggle (v3.showGround). Design Studio drawings set the natural ground level to the model's ground (bs.ngl = 0) and no longer hide the ground automatically, so footings are below the surface.
 
