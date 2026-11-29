@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z137
+- Change / merge item: the bar has a list of every other item of the estimate (grouped by part, with Sl, code or NS, description, unit) and **Merge into it** — for NS / analysed items that the SOR search does not show, and for items in another part.
+
 ## 2026.11.21-z136
 - Merge (items, parts, estimates): the complete measurement rows are copied even when the item has a “% extra” row; a % row inside a merged item now works on the rows of its own Part block only (screen, totals and Excel formulas). Remarks of merged items are joined. Only items with a different quantity-unit conversion still come as one total line.
 
