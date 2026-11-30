@@ -118,6 +118,9 @@
     if (src === B.book) h += '<span class="badge ok">This SOR is the master for ' + kn + '</span><button type="button" class="btn ghost sm" data-blink="off">Stop</button>';
     else h += '<button type="button" class="btn sec sm" data-blink="on">Use these ' + kn + ' rates in all SORs</button>' + (src ? '<span class="badge info">Now following ' + esc(EP.BOOKS[src].name) + '</span>' : "");
     h += "</div>";
+    if (src) { var own = books.filter(function (b) { return b !== src; }).map(function (b) { return [b, EP.linkOwn(src, b, kd)]; }).filter(function (x) { return x[1].length; }), nOwn = own.reduce(function (a, x) { return a + x[1].length; }, 0);
+      if (nOwn) h += '<div class="ds-msg" role="alert" style="border-color:#ef6c00;margin:0"><b>' + nOwn + ' ' + kn + ' rate' + (nOwn > 1 ? "s were" : " was") + ' typed in the other SORs, so the master\'s rate is not used for ' + (nOwn > 1 ? "them" : "it") + ':</b> ' + own.map(function (x) { return esc(EP.BOOKS[x[0]].name) + " — " + x[1].map(esc).join(", "); }).join("; ") +
+        '. <button type="button" class="btn pri sm" data-blclear="' + esc(src) + '">Use the master\'s rate for these too</button></div>'; }
     if (src) h += '<div class="muted" style="font-size:12px">' + books.filter(function (b) { return b !== src; }).map(function (b) { var st = EP.linkStats(src, b, kd); return st && st.all ? esc(EP.BOOKS[b].name) + ": " + st.hit + " of " + st.all + " matched" : ""; }).filter(Boolean).join(" · ") +
       ". Matched items take the master's current rate (change it once in the master). Items with no match, and any rate you type in a SOR, stay as they are.</div>";
     else h += '<div class="muted" style="font-size:12px">Make this SOR the master: its ' + kn + ' rates are then used in every other SOR (CPWD 2021 ↔ 2023 by code; MPPWD / E&M labour by trade and class, e.g. Mazdoor = Beldar, Mason Ist class = Mason 1st class). Saved for ' + (U.scopeBar ? "the scope chosen above" : "you") + ".</div>";
@@ -389,6 +392,9 @@
     else if (ds.goto) U.setTab(ds.goto);
     else if (ds.kind) { S.basic.kind = ds.kind; U.render(); }
     else if (ds.hpc) { if (ds.hpc === "toggle") { S.basic.hpc = S.basic.hpc ? null : { sel: {} }; U.render(); } else if (ds.hpc === "apply") hpcApply(); }
+    else if (ds.blclear) { var src2 = ds.blclear, kd2 = S.basic.kind, ids = []; Object.keys(EP.BOOKS).filter(function (b) { return EP.BOOKS[b].basic && b !== src2; }).forEach(function (b) { EP.linkOwn(src2, b, kd2).forEach(function (c) { ids.push(b + ":b:" + EP.enc(c)); }); });
+      if (!ids.length) return; if (!confirm("Remove the " + ids.length + " rate(s) typed in the other SORs so they take the master's rate? (The master SOR's rates are not changed.)")) return;
+      (async function () { var n = 0; for (var i = 0; i < ids.length; i++) if (await U.ovrDel(ids[i])) n++; EP.bump(); U.toast(n + " typed rate(s) removed — the master's rates now apply in every SOR"); U.render(); })(); }
     else if (ds.blink) { var bk0 = S.basic.book || "cpwd", kd = S.basic.kind, lid = EP.linkId(kd); (ds.blink === "on" ? U.ovrSet(lid, { src: bk0 }) : U.ovrDel(lid)).then(function (ok) { if (ok) { EP.bump(); U.toast(ds.blink === "on" ? "Every SOR now takes " + EP.KINDN[kd] + " rates from " + EP.BOOKS[bk0].name + " where the item matches" : "Each SOR keeps its own " + EP.KINDN[kd] + " rates again"); U.render(); } }); }
     else if (ds.rsrc) { EP.rateSrc(ds.rsrc); EP.bump(); U.toast("Material and machinery rates now follow: " + t.textContent); U.render(); }
     else if (ds.item) { S.lib.sel = ds.item; S.lib.draft = null; U.render(); if (window.innerWidth < 1000) setTimeout(function () { var d = document.getElementById("detail"); if (d) d.scrollIntoView({ behavior: "smooth" }); }, 50); }

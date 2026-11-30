@@ -155,6 +155,8 @@
     return (LMAP[key] = map);
   }
   EP.linkOf = function (c, b) { if (/^H\d{3}$/.test(c)) return null; var B = BK(b), x = B && B.basic && B.basic[c]; if (!x) return null; var src = EP.linkSrc(x[4]); if (!src || src === b) return null; var m = linkMap(src, b)[c]; return m ? { b: src, c: m.c, k: m.k, name: BOOKS[src].basic[m.c][0] } : null; };
+  /* codes of a following SOR where a rate typed in that SOR hides the master's rate */
+  EP.linkOwn = function (src, tgt, kind) { var T0 = BOOKS[tgt] && BOOKS[tgt].basic; if (!T0 || src === tgt) return []; var m = linkMap(src, tgt); return Object.keys(T0).filter(function (c) { var o = basicOvr(c, tgt); return T0[c][4] === kind && m[c] && o && o.r != null; }); };
   EP.linkStats = function (src, tgt, kind) { var T0 = BOOKS[tgt] && BOOKS[tgt].basic; if (!T0 || src === tgt) return null; var m = linkMap(src, tgt), all = 0, hit = 0; Object.keys(T0).forEach(function (c) { if (T0[c][4] !== kind) return; all++; if (m[c]) hit++; }); return { all: all, hit: hit }; };
   EP.KINDN = KINDN;
   EP.basicBase = function (c, b) { var lr = linkedRate(c, b); return lr != null ? lr : basicDef(c, b); };
