@@ -1,6 +1,6 @@
 # Estimate Pro — pending work (kept with the code; not published)
 
-Last updated at version 2026.11.21-z149
+Last updated at version 2026.11.21-z150
 
 ## A. Waiting for the owner
 1. Server work: (-z21) module switches and a shared library of blocks and hatch patterns are built — the owner has to run `server/shared.sql` once in Supabase, then check that a switched-off module disappears for a normal user. Still open: shared 3D models / cut-outs / material pictures (large files — need Supabase Storage), WhatsApp update messages with real pictures attached (needs a sending gateway; links to the pictures are already added).
@@ -85,7 +85,7 @@ Last updated at version 2026.11.21-z149
 9. Owner's plot list of 26 Nov (build step by step): odd-shaped plot from four sides (-z96 done), full-plot button (-z96 done); draw the plot by tapping corners / CAD polyline (-z99 done); plots with an inward corner (-z101 done), building following a slanted side (done z102), corner plot (-z97 done), outside stair (-z98: side, G+1; -z101: back wall, dog-leg for G+2 and higher; front -z106 done), full-width front verandah (-z97 done).
 8. Owner's list of 26 Nov — kept for later (owner said: pending): rental house (-z106 done: 1 RK / 1 BHK / 2 BHK units, owner's flat; -z107 shops below), farmhouse / village house (-z106 done: cattle shed, grain store, aangan, tractor shed, tile roof; -z107 biogas, well, solar pump), government scheme buildings (PMAY house, community hall, toilet block, godown) to their type designs.
 10. Owner 30 Nov: (-z143 done: plan from the user's CAD line drawing.) Pending, owner said later: plan from a photo of a hand / line drawing with dimensions written (needs either an AI vision key on the server or a trace-on-photo tool + OCR of dimensions); better layout options (courtyard / L / U / central-hall arrangements, room-position choices, drag rooms).
-11. DAR 2023 line-by-line check (-z148: 2,599 of 3,098 compared and fixed). Still to compare: 499 analyses the parser could not validate (ch. 18: 100, 14: 97, 9: 60, 26: 53, 20: 28, 5: 26, 16: 26 …) — needs parser work for their layouts. Then DSR 2021 (cpwd.json) and E&M 2022 the same way if the owner sends those PDFs.
+11. DAR 2023 line-by-line check: -z148 and -z150 done, 3,022 of 3,101 verified. Left (special layouts, check by hand against the PDF): 1.1.18, 2.14.1.1, 2.14.2.2, 2.24.1, 2.25(a), 5.1.3A, 5.13A, 5.47.1, 5.47.2, 5.47.3, 5.48.1, 5.48.2, 5.48.3X, 7.31, 9.124.1, 11.49A, 13.73.1, 14.10, 14.21, 14.22.2, 14.72X, 16.54.1, 16.54.2, 16.55.1, 16.55.2, 16.56.1, 16.56.2, 16.57.1, 16.57.2, 16.57.3, 16.57.4, 16.57.7, 16.78.1, 16.78.2, 16.78.3, 16.79, 16.80, 17.40.2.2, 18.22.2, 18.46.5, 18.47.7, 18.85.3, 18.88A.10, 18.88A.11, 18.93A.10, 18.93A.11, 18.93A.12, 18.93A.13, 18.95A.10, 18.95A.11, 18.100A.1, 18.100A.2, 18.100A.3, 18.100A.4, 18.100A.5, 18.100A.6, 18.101A.1, 18.101A.2, 18.101A.3, 18.101A.4, 18.101A.5, 18.101A.6, 18.102A.1, 18.102A.2, 18.102A.3, 25.8, 26.33.1, 26.47, 26.48, 26.66, 26.73.1.1, 26.73.1.2, 26.73.1.3, 26.73.1.8, 26.73.2.1, 26.74.1, 26.80.1, 26.82, 26.94. Then DSR 2021 (cpwd.json) and E&M 2022 the same way if the owner sends those PDFs.
 
 ## D. Other
 1. Design Studio sheets: (-z20: scales 1:15 / 30 / 40 / 60 added so views are larger.) Still open: labels that overlap — needs the owner to point at a sheet where it happens.
