@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z143
+- Building Planner: **Make the building from your CAD drawing** (new js/plan/cadimp.js). A plain line plan from CAD Studio — single centre lines or both faces of the walls (lines up to 35 cm apart are one wall), LINE / PLINE / RECTANGLE / WALL, door and window gaps up to 1.6 m closed (not where walls cross at both ends of the gap, i.e. a passage), room names as TEXT inside each room (English and Hindi names matched to the planner's room kinds; dimension texts ignored) — is read on a grid into rooms (rectangles, rectangles with a corner cut, odd shapes split into rectangles), with the outline of an L / U building. Plot line around the ground floor gives the plot size and setbacks; the word ROAD turns the plan so the road is in front; floors drawn side by side with GROUND / FIRST FLOOR titles, or on CAD levels (terrace levels left out); one floor can be repeated for G+1 / G+2 / G+3. Units auto (mm, or feet / metres for drawings typed at 1 unit = 1 ft / 1 m) or chosen. A toilet opening only into one bed room becomes its attached toilet. The plan appears as an option card in 6. Layout options (score, checks, room editing) and Build in CAD makes the full drawing, MEP, elevations, 3D and quantities as for planner layouts. Sample drawing (opens in CAD) and a how-to guide with a picture.
+
 ## 2026.11.21-z142
 - Design Studio → Quantities: **Number of units (nos)**. Every measurement row sent to the estimate gets “× N nos” (the No. column is multiplied), the SOR / Non-SOR value shown is for all units, and the number is stored with the design in the estimate. Works with Add quantities and Update the estimate, for every module.
 

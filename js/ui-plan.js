@@ -77,6 +77,7 @@
     /* 1. type */
     h += '<section class="panel" style="padding:12px 14px"><h3 style="margin:0 0 8px">1. Building type <span class="muted" style="font-weight:500">भवन का प्रकार</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr));gap:8px">' +
       PL.ORDER.map(function (k) { var x = PL.TYPES[k]; return '<button type="button" class="btn ' + (k === P.type ? "pri" : "sec") + '" data-pltype="' + k + '" aria-pressed="' + (k === P.type) + '" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;height:auto;min-width:0;white-space:normal;overflow-wrap:anywhere"><span style="font-size:18px">' + x.icon + '</span><b>' + esc(x.n) + '</b><span style="font-size:12px;opacity:.8">' + esc(x.hi) + "</span></button>"; }).join("") + "</div></section>";
+    h += cadPanel();
     /* 2. plot and rules */
     var fld = function (k, lab, val, step, w) { return '<label style="display:flex;flex-direction:column;gap:2px;flex:0 0 auto"><span class="muted small">' + lab + '</span><input class="in small" style="width:' + (w || 90) + 'px" type="number" step="' + (step || 0.1) + '" data-plf="' + k + '" value="' + esc(String(val)) + '"></label>'; };
     h += '<section class="panel" style="padding:12px 14px"><h3 style="margin:0 0 8px">2. Plot and rules <span class="muted" style="font-weight:500">प्लॉट और नियम</span></h3><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
@@ -152,6 +153,64 @@
     h += '<p class="muted small">Layouts are made by rules (zones, room sizes, daylight, access, wet areas together, stairs one above the other) and are a starting design: check them with an architect / engineer and the local authority before construction or submission. Norms used: NBC 2016 Parts 3, 4, 9; CBSE Affiliation Bye-laws 2018; AICTE Approval Process Handbook; IPHS 2022; Ministry of Tourism hotel guidelines.</p>';
     return h + "</div>";
   };
+  /* ---------- a plan from the user's own CAD line drawing ---------- */
+  var CI = P.cimp = { open: false, list: null, src: "", unit: "auto", road: "auto", floors: 0, msg: "", busy: false, guide: false };
+  function cadPanel() {
+    var o = '<section class="panel" style="padding:12px 14px"><details' + (CI.open ? " open" : "") + ' data-plcad="1"><summary><b>Have a line drawing? Make the building from your CAD drawing</b> <span class="muted">अपनी CAD लाइन ड्रॉइंग से पूरा भवन बनाएँ</span></summary>' +
+      '<p class="muted small" style="margin:6px 0">Draw the plan in CAD Studio with plain lines (walls), type each room\'s name inside it, and read it here. The planner then makes the full building from it — walls, doors, windows, stairs, frame, furniture, MEP, 3D and the estimate — the same as its own layouts.</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">' +
+      '<label style="display:flex;flex-direction:column;gap:2px;min-width:220px" class="grow"><span class="muted small">Drawing / ड्रॉइंग</span><select class="in small" data-plci="src"><option value="">' + (CI.list ? "— choose a drawing —" : "— press Load my drawings —") + "</option>" +
+      (EP.S.cad && EP.S.cad.ed && EP.S.cad.ed.doc ? '<option value="@open"' + (CI.src === "@open" ? " selected" : "") + ">The drawing open in CAD Studio now</option>" : "") +
+      (CI.list || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (CI.src === x.id ? " selected" : "") + ">" + esc(x.name || x.id) + "</option>"; }).join("") + "</select></label>" +
+      '<button type="button" class="btn sec small" data-plact="cilist"' + (CI.busy ? " disabled" : "") + ">Load my drawings</button>" +
+      '<label style="display:flex;flex-direction:column;gap:2px"><span class="muted small">Drawing units</span><select class="in small" data-plci="unit">' + [["auto", "Auto"], ["mm", "mm (CAD normal)"], ["cm", "cm"], ["m", "metre"], ["ft", "feet"], ["in", "inch"]].map(function (u) { return '<option value="' + u[0] + '"' + (CI.unit === u[0] ? " selected" : "") + ">" + u[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label style="display:flex;flex-direction:column;gap:2px"><span class="muted small">Road is at the</span><select class="in small" data-plci="road">' + [["auto", "Auto (word ROAD)"], ["S", "bottom of the drawing"], ["N", "top"], ["W", "left"], ["E", "right"]].map(function (u) { return '<option value="' + u[0] + '"' + (CI.road === u[0] ? " selected" : "") + ">" + u[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label style="display:flex;flex-direction:column;gap:2px"><span class="muted small">Floors</span><select class="in small" data-plci="floors">' + [[0, "As drawn"], [2, "G+1 (repeat)"], [3, "G+2 (repeat)"], [4, "G+3 (repeat)"]].map(function (u) { return '<option value="' + u[0] + '"' + (+CI.floors === u[0] ? " selected" : "") + ">" + u[1] + "</option>"; }).join("") + "</select></label>" +
+      '<button type="button" class="btn pri small" data-plact="ciread"' + (CI.busy || !CI.src ? " disabled" : "") + ">" + (CI.busy ? "Reading…" : "Read the drawing → plan") + "</button></div>" +
+      (CI.msg ? '<div class="ds-msg" role="status" style="margin-top:8px">' + CI.msg + "</div>" : "") +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn sec small" data-plact="cisample">Open a sample drawing in CAD</button><button type="button" class="btn sec small" data-plact="ciguide" aria-expanded="' + !!CI.guide + '">' + (CI.guide ? "Hide" : "How to draw it / कैसे बनाएँ") + "</button></div>";
+    if (CI.guide) o += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px;align-items:start"><div>' + PL.cadSampleSVG() + '<p class="muted small" style="margin:4px 0 0">Sample: ground and first floor side by side, room names inside, the plot line and the word ROAD. The orange ring is a door gap — gaps up to 1.6 m in a wall are closed by the planner.</p></div>' +
+      '<ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">' + [
+        "<b>Walls</b>: plain LINE / PLINE / RECTANGLE (or WALL). One centre line per wall, or both faces of the wall (lines up to 35 cm apart are taken as one wall). Draw straight across and up the screen — slanting lines are left out.",
+        "<b>Corners must meet</b>: outer walls make a closed shape, inner walls touch the outer walls. Door and window gaps up to 1.6 m may be left — the planner puts its own doors and windows. An open porch, verandah or balcony: close its open side with a line too.",
+        "<b>Room names</b>: a TEXT inside each room — Living / बैठक, Bed room / शयन कक्ष, Master bed, Kitchen / रसोई, Dining, Toilet / शौचालय (an “Attached toilet” or a toilet opening only into one bed room is attached), Stair / सीढ़ी, Passage, Pooja, Store, Porch / Parking, Balcony, Verandah, Courtyard / आंगन. Sizes like 12'x10' may be written too — they are not needed.",
+        "<b>Size</b>: draw at real size. CAD keeps millimetres; if you drew 1 unit = 1 ft or 1 m, choose it in Drawing units.",
+        "<b>Plot</b> (optional): a closed line around the ground floor gives the plot size and the setbacks. Write <b>ROAD</b> outside it on the road side (or choose the road side above).",
+        "<b>More floors</b>: draw each floor beside the ground floor with a title GROUND FLOOR / FIRST FLOOR …, the same outer size, and the stair in the same place — or put them on CAD levels. One floor drawn + Floors “G+1” repeats it.",
+        "Then <b>Read the drawing</b>, check the plan below in 6. Layout options (tap a room to rename or move a wall) and press <b>Build in CAD</b>."].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol></div>";
+    return o + "</details></section>";
+  }
+  async function ciRead() {
+    var d = null, t = T(); CI.busy = true; CI.msg = "Reading the drawing…"; U.render();
+    try {
+      if (CI.src === "@open") d = EP.S.cad && EP.S.cad.ed && EP.S.cad.ed.doc && EP.S.cad.ed.doc.d;
+      else { var L = await EP.cad.loadDoc(CI.src); d = L && L.data; }
+      if (!d) { CI.msg = "Couldn't open that drawing."; return; }
+      var rd = PL.readCadPlan(d, { unit: CI.unit, road: CI.road });
+      if (rd.err) { CI.msg = esc(rd.err); return; }
+      var pf = PL.planFromCad(t, rd, { floors: +CI.floors || 0 }), p = pf.plan, nF = p.floors.length;
+      if (rd.plot) { P.plot = { w: rd.plot.w, d: rd.plot.d }; var R0 = Object.assign({}, rulesNow(), rd.rules); P.rules = R0; P.rulesEdited = true; }
+      else { var R1 = rulesNow(), need = { w: Math.round((rd.W + R1.l + R1.rt) * 100) / 100, d: Math.round((rd.D + R1.f + R1.r) * 100) / 100 }; if (+P.plot.w < need.w || +P.plot.d < need.d) { P.plot = { w: Math.max(+P.plot.w, need.w), d: Math.max(+P.plot.d, need.d) }; pf.warn.push("No plot line in the drawing — the plot is taken as " + P.plot.w + " × " + P.plot.d + " m (the building with your setbacks). Change it in 2. Plot if needed."); } }
+      if (P.shape === "poly") P.shape = "rect"; P.pts = []; P.floors = nF;
+      var cfg = cfgNow(), R = cfg.rules, plotA = cfg.plot.w * cfg.plot.d; p.off = [R.l, R.f];
+      if (rd.W > cfg.plot.w - R.l - R.rt + 0.05 || rd.D > cfg.plot.d - R.f - R.r + 0.05) pf.warn.push("The building (" + rd.W + " × " + rd.D + " m) is bigger than the plot less its setbacks — check the plot and the setbacks in 2.");
+      p.sc = PL.score(t, p, cfg); p.chk = PL.checks(t, p, cfg); p.stats = PL.stats(t, p, cfg);
+      var fa = PL.footArea(p), built = fa * nF, far = built / plotA, cov = fa / plotA * 100, height = nF * t.h / 1000;
+      if (cov > R.cov + 0.5) pf.warn.push("Ground coverage " + cov.toFixed(1) + " % is more than the " + R.cov + " % allowed.");
+      if (far > R.far + 0.005) pf.warn.push("FAR " + far.toFixed(2) + " is more than the " + R.far + " allowed.");
+      if (R.h > 0 && height > R.h + 0.01) pf.warn.push("Height " + height.toFixed(1) + " m is more than the " + R.h + " m allowed.");
+      P.res = { opts: [p], info: { bw: rd.W, bd: rd.D, maxFoot: fa, plotA: plotA, nF: nF, W: rd.W, D: rd.D, built: Math.round(built * 100) / 100, far: Math.round(far * 100) / 100, cov: Math.round(cov * 100) / 100, height: height, occ: Math.round(built / (t.occ || 10)) }, warn: pf.warn, T: t, cad: true };
+      P.sel = {}; var nR = 0; p.floors.forEach(function (f) { nR += f.length; });
+      CI.msg = "Read: " + nF + " floor" + (nF > 1 ? "s" : "") + ", " + nR + " rooms, building " + rd.W + " × " + rd.D + " m" + (rd.plot ? ", plot " + rd.plot.w + " × " + rd.plot.d + " m" : "") + ", road at the " + { S: "bottom", N: "top", W: "left", E: "right" }[rd.road] + ", units " + rd.unit + ". The plan is in <b>6. Layout options</b> below — check it, then Build in CAD.";
+      save(); setTimeout(function () { var el = document.querySelector("[data-plbuild='0']"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 80);
+    } catch (er) { console.error(er); CI.msg = "Couldn't read the drawing: " + esc(er && er.message); }
+    finally { CI.busy = false; U.render(); }
+  }
+  async function ciSample() {
+    var d = PL.cadSampleDoc(); S.tab = "cad"; try { history.replaceState(null, "", "#cad"); } catch (e) {}
+    await EP.cad.newDrawing(d.name, "m", d); window.scrollTo(0, 0); try { var ed = S.cad && S.cad.ed; if (ed && ed.zoomExtents) ed.zoomExtents(); } catch (e) {}
+    U.toast("Sample line plan opened in CAD — change it or draw your own, then Planner → Read the drawing");
+  }
   function resultHtml(res) {
     var I = res.info, R = rulesNow(), t = T(), h = '<div class="row" style="gap:12px;flex-wrap:wrap;margin:8px 0" role="status">' +
       [["Floors", I.nF === 1 ? "Ground only" : "G+" + (I.nF - 1)], ["Building", n1(I.W, 2) + " × " + n1(I.D, 2) + " m"], ["Built-up", n1(I.built) + " m²"], ["Coverage", n1(I.cov, 1) + " % / " + R.cov + " %"], ["FAR", I.far.toFixed(2) + " / " + R.far], ["Height", n1(I.height, 1) + " / " + R.h + " m"], ["Occupants (NBC)", "≈ " + I.occ]].map(function (x) { return '<div style="padding:6px 10px;border:1px solid var(--line);border-radius:8px"><div class="muted small">' + x[0] + "</div><b>" + x[1] + "</b></div>"; }).join("") + "</div>";
@@ -165,7 +224,7 @@
       if (sc.notes.tight.length) notes.push("Narrower than the norm: " + sc.notes.tight.join(", "));
       if (P.vastu && sc.notes.vastu.length) notes.push("Vastu: " + sc.notes.vastu.join("; "));
       var ck = o.chk || { fire: [] }; ck.fire.forEach(function (f) { notes.push("🔥 " + f); }); if (ck.west && ck.west.length) notes.push("☀ Only a west wall (hot afternoons): " + ck.west.slice(0, 5).join(", "));
-      h += '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px"><div class="row" style="align-items:center;gap:8px"><b class="grow">' + esc(o.label) + ' <span class="muted small">' + esc(t.mode === "corr" ? (o.dbl ? "rooms both sides of the corridor" : "rooms on one side of the corridor") + ", core " + { L: "at the left end", R: "at the right end", C: "in the middle", LR: "at both ends" }[o.v.core] : (o.v.pass ? "with a passage" : "rooms open off the halls") + ", " + o.v.k + " rows") + "</span></b>" +
+      h += '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px"><div class="row" style="align-items:center;gap:8px"><b class="grow">' + esc(o.label) + ' <span class="muted small">' + esc(o.cad ? "read from your CAD line drawing" : t.mode === "corr" ? (o.dbl ? "rooms both sides of the corridor" : "rooms on one side of the corridor") + ", core " + { L: "at the left end", R: "at the right end", C: "in the middle", LR: "at both ends" }[o.v.core] : (o.v.pass ? "with a passage" : "rooms open off the halls") + ", " + o.v.k + " rows") + "</span></b>" +
         '<span style="font-weight:700;color:' + col + '" title="Layout score">' + sc.score + "/100</span>" + (P.vastu && sc.vastu != null ? '<span class="muted small" title="Vastu match">Vastu ' + sc.vastu + "%</span>" : "") + "</div>";
       if (o.floors.length > 1) h += '<div class="seg" role="group" aria-label="Floor">' + o.floors.map(function (_, k) { return '<button type="button" data-plfl="' + o.id + ":" + k + '" aria-pressed="' + (k === f) + '">' + (k === 0 ? "Ground" : k === 1 ? "First" : k === 2 ? "Second" : "Floor " + k) + "</button>"; }).join("") + "</div>";
       h += '<div style="border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff">' + PL.svg(o, f, { facing: P.facing, scale: Math.max(10, Math.min(28, 360 / (o.W + 2.4))), pick: o.id, sel: P.swap && P.swap.opt === o.id && P.swap.fi === f ? P.swap.uid : null }) + "</div>";
@@ -190,7 +249,7 @@
   function cfgNow() { var t = T(), os = outStair(); return { type: t.id, outStair: os, items: items().filter(function (x) { return !(os && x.key === "stair"); }).map(function (x) { var y = Object.assign({}, x); if (y.fl === "") delete y.fl; return y; }), plot: geo().plot, rules: geo().rules, plotPoly: geo().plotPoly || null, plotArea: geo().plotArea || null, corner: P.corner || "", setbackPoly: geo().vp ? geo().vp.inner : null, floors: +P.floors || 0, facing: P.facing, vastu: !!P.vastu, rate: +(P.rate[t.id] || t.rate), frame: P.frame, furn: P.furn, sbc: P.sbc || 150, cars: t.home ? (+vals().cars || 0) : null, phase: +P.phase || 0, persons: t.home && vals().persons ? (+vals().persons || 5) : Math.max(5, (P.res && P.res.info && P.res.info.occ) || 10), sanction: P.sanc || {}, des: Object.assign({}, des()), name: t.n + " " + P.plot.w + "×" + P.plot.d + " m" }; }
   function make() { P.busy = true; U.render(); setTimeout(function () { try { P.res = PL.generate(cfgNow()); P.sel = {}; } catch (er) { console.error(er); P.res = { err: "Could not make the layouts: " + (er && er.message) }; } P.busy = false; U.render(); }, 30); }
   async function build(i) {
-    var o = P.res && P.res.opts[i]; if (!o) return; var cfg = cfgNow(), t = T(), d;
+    var o = P.res && P.res.opts[i]; if (!o) return; var cfg = cfgNow(), t = T(), d; if (o.cad) cfg.outStair = null;
     try { d = PL.toDoc(o, cfg); } catch (er) { console.error(er); U.toast("Could not build the drawing: " + (er && er.message)); return; }
     d.name = cfg.name + " — " + o.label;
     S.tab = "cad"; try { history.replaceState(null, "", "#cad"); } catch (e) {}
@@ -255,7 +314,7 @@
     ["inst", "key", "name", "z"].forEach(function (k) { var t2 = q[k]; q[k] = r[k]; r[k] = t2; });
     var cfg = cfgNow(); o.sc = PL.score(T(), o, cfg); o.chk = PL.checks(T(), o, cfg); o.stats = PL.stats(T(), o, cfg); P.swap = null; U.toast("Swapped — score " + o.sc.score + "/100"); U.render();
   });
-  document.addEventListener("toggle", function (e) { var d2 = e.target; if (d2 && d2.dataset && d2.dataset.pldet) P.open[d2.dataset.pldet] = d2.open; }, true);
+  document.addEventListener("toggle", function (e) { var d2 = e.target; if (d2 && d2.dataset && d2.dataset.pldet) P.open[d2.dataset.pldet] = d2.open; if (d2 && d2.dataset && d2.dataset.plcad) CI.open = d2.open; }, true);
   /* planning report: plans, room schedule with norms, Vastu, fire / daylight checks, rules, cost and a comparison with one floor less / more */
   function report(i) {
     var o = P.res && P.res.opts[i]; if (!o) return; var t = T(), cfg = cfgNow(), R = cfg.rules, sd = P.sanc || {}, rate = cfg.rate, foot = PL.footArea(o), plotA = cfg.plot.w * cfg.plot.d, rows = [], vrows = [];
@@ -318,6 +377,7 @@
   document.addEventListener("change", function (e) {
     var el = e.target; if (!el.closest || !el.closest(".pl")) return; var ds = el.dataset;
     if (ds.plf) { setPath(ds.plf, el.type === "checkbox" ? el.checked : el.value); return; }
+    if (ds.plci) { CI[ds.plci] = el.value; U.render(); return; }
     if (ds.pldes) { var dd = des(); dd[ds.pldes] = el.value; dd.style = "custom"; save(); U.render(); return; }
     if ((ds.plkind || ds.plname) && P.swap && P.res) { var o3 = P.res.opts.filter(function (x) { return x.id === P.swap.opt; })[0], r3 = o3 && o3.floors[P.swap.fi].filter(function (x) { return x.uid === P.swap.uid; })[0]; if (!r3) return;
       if (ds.plname) { r3.name = el.value.trim() || r3.name; if (r3.inst) r3.inst = Object.assign({}, r3.inst, { name: r3.name }); }
@@ -350,6 +410,10 @@
     if (ds.plact === "fullplot") { var Rf = Object.assign({}, rulesNow(), { f: 0, r: 0, l: 0, rt: 0, cov: 100 }); P.rules = Rf; P.rulesEdited = true; P.res = null; save(); U.render(); U.toast("Setbacks 0 and coverage 100 % — allowed only for row houses / shops where your town's rules say so; check light and ventilation (a court or a shaft)"); return; }
     if (ds.plact === "rules-reset") { P.rulesEdited = false; P.rules = null; P.res = null; save(); U.render(); return; }
     if (ds.plact === "make") { make(); return; }
+    if (ds.plact === "cilist") { CI.busy = true; CI.open = true; U.render(); (async function () { try { CI.list = EP.cad.drawingList ? await EP.cad.drawingList() : []; CI.msg = CI.list.length ? "Choose the drawing above." : "No drawings yet — draw one in CAD Studio, or open the sample drawing."; } catch (er) { CI.list = []; CI.msg = "Couldn't load the drawings."; } CI.busy = false; U.render(); })(); return; }
+    if (ds.plact === "ciread") { ciRead(); return; }
+    if (ds.plact === "cisample") { ciSample(); return; }
+    if (ds.plact === "ciguide") { CI.guide = !CI.guide; CI.open = true; U.render(); return; }
     if (ds.plfl) { var kv = ds.plfl.split(":"); P.sel[kv[0]] = +kv[1]; U.render(); return; }
     if (ds.plbuild != null) { build(+ds.plbuild); return; }
     if (ds.plrep != null) { report(+ds.plrep); return; }
