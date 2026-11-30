@@ -146,6 +146,19 @@
   }
   /* ---------- Analysis ---------- */
   function analysis(wb, doc, ctx) {
+    /* every basic rate (labour, material, machine) used in the analyses is written once on "Basic Rates"; the analysis lines refer to it,
+       so a rate changed there changes every analysis, the abstract and the general abstract together */
+    var bws = wb.sheet("Basic Rates", { cols: [10, 56, 9, 13, 30] }), br = header(bws, 0, 5, doc, "BASIC RATES USED IN THE ANALYSES (change a rate here — every analysis, the abstract and the general abstract follow)", "");
+    br = heads(bws, br, ["Code", "Description", "Unit", "Rate (₹)", "Used in (analysis)"]); var bRow = {}, bUse = {};
+    function basicRef(book, l, where) {
+      var B = EP.BOOKS[book]; if (!B || !l.code || !B.basic || !B.basic[l.code] || l.r == null || l.extra != null) return null;
+      var key = book + "|" + l.code + "|" + (l.unit || "") + "|" + EP.r2(l.r);
+      if (bRow[key] == null) { bRow[key] = br; var bd = B.basic[l.code], nm = Array.isArray(bd) ? bd[0] : (bd && (bd.n || bd.name)) || l.desc || "";
+        bws.set(br, 0, l.code, X.S.center); bws.set(br, 1, String(nm || l.desc || "").slice(0, 160) + (EP.BOOKS[book] && Object.keys(EP.BOOKS).length > 1 ? "  (" + (B.short || book) + ")" : ""), X.S.text); bws.set(br, 2, l.unit || "", X.S.center); bws.set(br, 3, EP.r2(l.r), X.S.num); bUse[key] = []; br++; }
+      if (where && bUse[key].indexOf(where) < 0) { bUse[key].push(where); bws.set(bRow[key], 4, bUse[key].join(", "), X.S.text); }
+      return q("Basic Rates") + "!D" + (bRow[key] + 1);
+    }
+    var subLinks = [];
     var n = 7, ws = wb.sheet("Analysis", { cols: [10, 50, 11, 6, 8, 10, 13] }), r = 0, done = {}, k = 0;
     r = header(ws, r, n, doc, "ANALYSIS OF RATES (UPDATED)", "");
     var multi = doc.parts.length > 1;
@@ -159,16 +172,17 @@
       return subId[kk];
     }
     var SECL = { M: "MATERIAL", L: "LABOUR", C: "CARRIAGE", P: "MACHINERY", T: "HIRE / T&P", R: "OTHER ITEMS (ADDED AFTER OVERHEADS)", I: "OTHER SOR ITEMS" };
-    function lineRows(bu, book, self) {
-      var first = r, sec = null, extraHdr = false;
-      bu.lines.forEach(function (l) {
-        if (l.removed) return;
+    var rowOf = {};
+    function lineRows(bu, book, self, where) {
+      var first = r, sec = null, extraHdr = false; rowOf = {};
+      bu.lines.forEach(function (l, li) {
+        if (l.removed) return; rowOf[li] = r;
         if (l.extra != null && !extraHdr) { extraHdr = true; ws.set(r, 1, "LINES ADDED FOR THIS ESTIMATE", X.S.btext); box(ws, r, n); r++; sec = "x"; }
         else if (l.extra == null && l.sec && l.sec !== sec) { sec = l.sec; ws.set(r, 1, SECL[sec] || sec, X.S.btext); box(ws, r, n); r++; }
         var sref = l.extra != null ? (l.src === "i" && l.book === book ? subRef(book, l.code, self) : "") : subRef(book, l.code, self);
         var dsc = (l.desc || "") + (sref ? "  [detailed analysis: " + sref + " below]" : "");
         ws.set(r, 0, l.code || "", X.S.center); ws.set(r, 1, dsc, X.S.text);
-        if (l.r != null) ws.set(r, 2, EP.r2(l.r), X.S.num);
+        if (l.r != null) { var bref = basicRef(book, l, where); ws.set(r, 2, EP.r2(l.r), X.S.num, bref); if (!bref && sref && !l.extra && (l.k || 1) === 1) subLinks.push([r, book, l.code, l.r]); }
         if (l.per && l.per !== 1) ws.set(r, 3, l.per, X.S.center);
         ws.set(r, 4, l.unit || "", X.S.center);
         if (l.q != null) ws.set(r, 5, l.q, X.S.qty);
@@ -177,6 +191,13 @@
       });
       return first;
     }
+    /* an add-on on part of the cost (water, GST … not on some lines): the formula leaves those lines out */
+    function partAdd(anA, j, bu, tot, pct) {
+      var A = anA && anA.A && anA.A[j], fl = A && A[4]; if (!fl) return null; var ex = [];
+      bu.lines.forEach(function (x, i) { if (x.removed || rowOf[i] == null) return; var f = anA.L[i] ? anA.L[i][8] : ({ R: "R", L: "L", P: "T" }[x.sec] || ""); if (f && fl.indexOf(f) >= 0) ex.push("G" + (rowOf[i] + 1)); });
+      return "(G" + (tot + 1) + (ex.length ? "-" + ex.join("-") : "") + ")*" + pct + "/100";
+    }
+    var subRateRow = {};
     doc.parts.forEach(function (p) {
       itemsOf(doc, p).forEach(function (it, ii) {
         var key = anKey(it); if (done[key]) return; done[key] = 1; k++;
@@ -195,22 +216,28 @@
         if (bu) {   // null when the analysis cannot be built (no anchor rate): shown as "Basis of rate" below
           ws.set(r, 1, "Analysis of " + (bkx ? bkx.short : "") + " item No. " + it.c + " — details of cost for " + EP.r3(bu.basis) + " " + inf.unit + (bkx && bkx.basicNote && !(anx && anx.admin) && !custom ? "   (" + bkx.basicNote + ")" : ""), X.S.itext); r++;
           r = heads(ws, r, ["Code", "Description", "Rate (₹)", "Per", "Unit", "Qty", "Amount (₹)"]);
-          var first = lineRows(bu, it.b, it.c);
+          var where = (multi ? (p.name || "").replace(/^Part\s*/i, "") + "-" : "") + (ii + 1);
+          var first = lineRows(bu, it.b, it.c, where);
           var tot = r; ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(bu.sub), X.S.bnum, "SUM(G" + (first + 1) + ":G" + r + ")"); box(ws, r, n); r++;
+          var anA = custom ? null : EP.anOf(it.b, it.c);
           bu.adds.forEach(function (a, j) {
             ws.set(r, 1, "Add " + a.pct + "% " + (a.label || "").replace(/^\s*\d+(\.\d+)?\s*%\s*/, "") + (a.except || a.part ? " (on part of cost)" : ""), X.S.text);
-            ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except || a.part ? null : "G" + (tot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var add = r; r++;
+            ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except ? null : a.part ? partAdd(anA, j, bu, tot, a.pct) : "G" + (tot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var add = r; r++;
             ws.set(r, 1, j === bu.adds.length - 1 ? "Cost for " + bu.basis + " " + inf.unit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (tot + 1) + "+G" + (add + 1)); box(ws, r, n); tot = r; r++;
           });
-          if (!bu.adj && bu.basis && bu.basis !== 1) { ws.set(r, 1, "Cost for 1 " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(bu.total / bu.basis), X.S.bnum, "G" + (tot + 1) + "/" + bu.basis); box(ws, r, n); r++; }
+          /* the difference between the rate the app uses and this build-up is always shown, so the sheet adds up to the rate in the abstract */
+          if (!bu.adj && !bu.noAdj && Math.abs(bu.rate * bu.basis - bu.total) >= 0.01) { bu = Object.assign({}, bu, { adj: bu.rate * bu.basis - bu.total }); bu.adjPct = bu.total ? bu.adj / bu.total * 100 : 0; }
+          var perRow = tot;
+          if (!bu.adj && bu.basis && bu.basis !== 1) { ws.set(r, 1, "Cost for 1 " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(bu.total / bu.basis), X.S.bnum, "G" + (tot + 1) + "/" + bu.basis); box(ws, r, n); perRow = r; r++; }
           if (bu.adj) {
             ws.set(r, 1, "Adjustment to agree with " + (bkx ? bkx.short : "") + " item No. " + it.c + " (" + bu.adjNote + ", " + (bu.adjPct >= 0 ? "+" : "") + bu.adjPct.toFixed(2) + "%)", X.S.text); ws.set(r, 6, EP.r2(bu.adj), X.S.num); box(ws, r, n); var adr = r; r++;
-            ws.set(r, 1, "Cost for " + EP.r3(bu.basis) + " " + inf.unit + " as per item No. " + it.c, X.S.btext); ws.set(r, 6, EP.r2(bu.total + bu.adj), X.S.bnum, "G" + (tot + 1) + "+G" + (adr + 1)); box(ws, r, n); tot = r; r++;
-            if (bu.basis && bu.basis !== 1) { ws.set(r, 1, "Cost for 1 " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(bu.rate), X.S.bnum, "G" + (tot + 1) + "/" + bu.basis); box(ws, r, n); r++; }
+            ws.set(r, 1, "Cost for " + EP.r3(bu.basis) + " " + inf.unit + " as per item No. " + it.c, X.S.btext); ws.set(r, 6, EP.r2(bu.total + bu.adj), X.S.bnum, "G" + (tot + 1) + "+G" + (adr + 1)); box(ws, r, n); tot = r; perRow = r; r++;
+            if (bu.basis && bu.basis !== 1) { ws.set(r, 1, "Cost for 1 " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(bu.rate), X.S.bnum, "G" + (tot + 1) + "/" + bu.basis); box(ws, r, n); perRow = r; r++; }
           }
-          if (!useBuild) {
+          var st = (EP.BOOKS[it.b] && EP.BOOKS[it.b].round) || 0.05, same = Math.abs(lr.a - EP.roundRate(it.b, bu.rate)) < 0.005;
+          if (!useBuild || !same) {
             ws.set(r, 1, "Updated rate adopted: " + lr.how + (o && o.why ? " — " + o.why : ""), X.S.btext); ws.set(r, 6, lr.a, X.S.bnum); box(ws, r, n); ctx.anRow[key] = r; r++;
-          } else { ws.set(r, 1, "Say (updated rate)", X.S.btext); ws.set(r, 6, lr.a, X.S.bnum); box(ws, r, n); ctx.anRow[key] = r; r++; }
+          } else { ws.set(r, 1, "Say (updated rate)", X.S.btext); ws.set(r, 6, lr.a, X.S.bnum, st === 1 ? "ROUND(G" + (perRow + 1) + ",0)" : "ROUND(G" + (perRow + 1) + "/" + st + ",0)*" + st); box(ws, r, n); ctx.anRow[key] = r; r++; }
         } else if (it.b === "x" && EP.nsCalc(it.x)) {
           r = nsAnalysis(ws, r, n, it, inf, lr, ctx, key);
         } else {
@@ -233,18 +260,24 @@
         r++; ws.set(r, 0, sid, X.S.bold); ws.set(r, 1, sdesc, X.S.bold); ws.merge(r, 1, r, n - 1); ws.height(r, H(sdesc.length, 90)); r++;
         ws.set(r, 1, (mainPlain[sb + "|" + sc] ? "Also an item of this estimate. " : "") + "Analysis of " + (sB.short || sb) + " " + (sit ? "item No. " : "") + sc + " — details of cost for " + EP.r3(sbu.basis) + " " + sunit + (sB.basicNote ? "   (" + sB.basicNote + ")" : ""), X.S.itext); ws.merge(r, 1, r, n - 1); r++;
         r = heads(ws, r, ["Code", "Description", "Rate (₹)", "Per", "Unit", "Qty", "Amount (₹)"]);
-        var sfirst = lineRows(sbu, sb, sc);
+        var sfirst = lineRows(sbu, sb, sc, sid);
         var stot = r; ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(sbu.sub), X.S.bnum, "SUM(G" + (sfirst + 1) + ":G" + r + ")"); box(ws, r, n); r++;
+        if (!sbu.adj && !sbu.noAdj && Math.abs(sbu.rate * sbu.basis - sbu.total) >= 0.01) { sbu = Object.assign({}, sbu, { adj: sbu.rate * sbu.basis - sbu.total }); sbu.adjPct = sbu.total ? sbu.adj / sbu.total * 100 : 0; }
         sbu.adds.forEach(function (a, j) {
           ws.set(r, 1, "Add " + a.pct + "% " + (a.label || "").replace(/^\s*\d+(\.\d+)?\s*%\s*/, "") + (a.except || a.part ? " (on part of cost)" : ""), X.S.text);
-          ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except || a.part ? null : "G" + (stot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var sadd = r; r++;
+          ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except ? null : a.part ? partAdd(san, j, sbu, stot, a.pct) : "G" + (stot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var sadd = r; r++;
           ws.set(r, 1, j === sbu.adds.length - 1 ? "Cost for " + EP.r3(sbu.basis) + " " + sunit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (stot + 1) + "+G" + (sadd + 1)); box(ws, r, n); stot = r; r++;
         });
         if (sbu.adj) { ws.set(r, 1, "Adjustment to agree with " + (sB.short || "") + " " + sc + " (" + (sbu.adjPct >= 0 ? "+" : "") + sbu.adjPct.toFixed(2) + "%)", X.S.text); ws.set(r, 6, EP.r2(sbu.adj), X.S.num); box(ws, r, n); var sadr = r; r++;
           ws.set(r, 1, "Cost for " + EP.r3(sbu.basis) + " " + sunit, X.S.btext); ws.set(r, 6, EP.r2(sbu.total + sbu.adj), X.S.bnum, "G" + (stot + 1) + "+G" + (sadr + 1)); box(ws, r, n); stot = r; r++; }
-        ws.set(r, 1, "Rate for 1 " + sunit + " (used in the analyses above)", X.S.btext); ws.set(r, 6, EP.r2(sbu.rate), X.S.bnum, sbu.basis && sbu.basis !== 1 ? "G" + (stot + 1) + "/" + sbu.basis : "G" + (stot + 1)); box(ws, r, n); r++;
+        ws.set(r, 1, "Rate for 1 " + sunit + " (used in the analyses above)", X.S.btext); ws.set(r, 6, EP.r2(sbu.rate), X.S.bnum, sbu.basis && sbu.basis !== 1 ? "G" + (stot + 1) + "/" + sbu.basis : "G" + (stot + 1)); box(ws, r, n); subRateRow[sb + "|" + sc] = [r, sbu.rate]; r++;
       }
     }
+    /* a line that is another analysis (e.g. "rate as per item 13.85.1") refers to that analysis' rate row below */
+    subLinks.forEach(function (x) { var t = subRateRow[x[1] + "|" + x[2]]; if (!t) return; var st = (EP.BOOKS[x[1]] && EP.BOOKS[x[1]].round) || 0.05;
+      if (Math.abs(t[1] - x[3]) < 0.01) ws.set(x[0], 2, EP.r2(x[3]), X.S.num, "G" + (t[0] + 1));
+      else if (Math.abs(EP.roundRate(x[1], t[1]) - x[3]) < 0.006) ws.set(x[0], 2, EP.r2(x[3]), X.S.num, st === 1 ? "ROUND(G" + (t[0] + 1) + ",0)" : "ROUND(G" + (t[0] + 1) + "/" + st + ",0)*" + st); });
+    if (br === 0) {} else footer(bws, br + 1, 5, doc);
     footer(ws, r + 1, n, doc);
   }
 
@@ -265,7 +298,8 @@
         ws.set(r, 4, lr.s, X.S.num); ws.set(r, 5, lr.sa, X.S.num, "ROUND(D" + R + "*E" + R + ",2)");
         ws.set(r, 6, lr.a, X.S.num, linked && ctx.anRow[anKey(it)] != null ? "Analysis!G" + (ctx.anRow[anKey(it)] + 1) : null);
         ws.set(r, 7, lr.aa, X.S.num, "ROUND(D" + R + "*G" + R + ",2)");
-        ws.set(r, 8, inf.src + (it.rem ? " — " + it.rem : ""), X.S.text);
+        var chk = EP.rateCheck ? EP.rateCheck(lr) : "";
+        ws.set(r, 8, inf.src + (it.rem ? " — " + it.rem : "") + (chk ? " — CHECK: " + chk : ""), X.S.text);
         ws.height(r, H(inf.desc.length, 46)); r++;
       });
       var t = EP.totals(doc).parts[pi], last = r;

@@ -250,18 +250,26 @@
     var s = EP.sorRate(b, c), o = EP.itemOvr(b, c), it = EP.item(b, c);
     if (o && o.mode === "manual" && o.manual != null) return o.manual;
     if (o && o.mode === "sor") return s;
-    if (EP.hasAn(b, c)) { var bu = EP.build(c, o && o.mode === "build" ? o : null, depth, b); return bu ? EP.roundRate(b, bu.rate) : s; }
+    if (EP.hasAn(b, c)) { var bu = EP.build(c, o && o.mode === "build" ? o : null, depth, b); if (!bu) return s; var ar = EP.roundRate(b, bu.rate);
+      /* the book's own analysis (not edited by the user) giving a rate far from the printed SOR rate is a fault in the analysis data — the SOR rate is used */
+      if (!(o && o.mode === "build") && s > 0 && (ar <= 0 || ar < s * 0.5 || ar > s * (OLDBOOK[b] ? 4 : 2))) { doubt[b + "|" + c] = ar; return s; }
+      return ar; }
     if (it && it.an != null) return it.an;
     return s;
   }
-  var memo = {};
-  EP.bump = function () { memo = {}; };
+  var memo = {}, doubt = {}, OLDBOOK = { mp: 1 };
+  EP.bump = function () { memo = {}; doubt = {}; };
+  /* the book analysis was set aside (rate it gave), or undefined */
+  EP.anDoubt = function (b, c) { EP.anRate(b, c); return doubt[b + "|" + c]; };
+  /* a rate in an estimate far from the SOR rate: a short note to check it, else "" */
+  EP.rateCheck = function (lr) { if (!lr || !(lr.s > 0) || lr.a == null) return ""; var r = lr.a / lr.s; if (lr.a <= 0) return "updated rate is " + lr.a + " — not possible"; if (r < 0.5 || r > 2) return "updated rate ₹" + lr.a + " is " + Math.round(r * 100) + "% of the SOR rate ₹" + lr.s + " — check the rate analysis (quantities, basis, unit)"; return ""; };
   EP.anRate = function (b, c) { var k = b + "|" + c; if (!(k in memo)) memo[k] = anRateRaw(b, c, 0); return memo[k]; };
   EP.modeLabel = function (b, c) {
     var o = EP.itemOvr(b, c), it = EP.item(b, c);
     if (o && o.mode === "manual") return "Entered rate";
     if (o && o.mode === "sor") return "SOR rate";
     if (o && o.mode === "build") return "Edited build-up";
+    if (EP.hasAn(b, c) && EP.anDoubt(b, c) != null) return "SOR rate (the book's analysis gives ₹" + EP.anDoubt(b, c) + " — doubtful, not used)";
     if (EP.hasAn(b, c)) return "Analysis";
     if (it && it.an != null) return "Entered rate";
     return "SOR rate";
