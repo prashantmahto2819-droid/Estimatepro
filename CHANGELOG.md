@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z146
+- Book data: 980 analysis lines in cpwd23.json (591 items) had the unit read into the end of the description and an empty unit (e.g. 8.27.1 hollock wood: 10 cudm; screws: 100 nos; machines: day). Unit moved to the unit column; for basic-rate codes the description is the basic name, any working text after it (— 500cm x 50mm x 25mm …). 977 fixed, 3 left (11.44 lines 4.18 / 4.12 per bag, 14.26.1.1 working text). Also cpwd 1, em22 1, mppwd25 17. Numbers unchanged: all 3,098 DAR 2023 analyses still add up to the printed DSR rate within 2 %. Line-by-line check against the DAR PDF still to do (cpwd.gov.in not reachable from the build machine; owner to upload the PDFs).
+
 ## 2026.11.21-z145
 - GST once (CPWD order 08.08.2024): EP.gstOff / EP.withGst(doc). With doc.gst > 0, book analyses drop the GST add-on (DAR 2023 x0.2127, DAR 2021 and E&M x0.1405; rate = anchor x ratio so the printed rate scales down by the same share), NS analyses drop a GST add-on, and the SOR column uses EP.sorNoGst (book analysis share, else / (1 + factor)). Applied in lineRates, totals, the analysis check views and the Excel export (GST rows left out of the analyses). Library pages unchanged. Check: 6 test items, all rates x0.8245-0.8247; estimate total with GST 18 % = 0.978 x the total with the GST-inclusive rates and GST 0; Excel recalculated = app. Header shows which way GST is taken.
 

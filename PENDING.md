@@ -1,6 +1,6 @@
 # Estimate Pro — pending work (kept with the code; not published)
 
-Last updated at version 2026.11.21-z145
+Last updated at version 2026.11.21-z146
 
 ## A. Waiting for the owner
 1. Server work: (-z21) module switches and a shared library of blocks and hatch patterns are built — the owner has to run `server/shared.sql` once in Supabase, then check that a switched-off module disappears for a normal user. Still open: shared 3D models / cut-outs / material pictures (large files — need Supabase Storage), WhatsApp update messages with real pictures attached (needs a sending gateway; links to the pictures are already added).
@@ -85,6 +85,7 @@ Last updated at version 2026.11.21-z145
 9. Owner's plot list of 26 Nov (build step by step): odd-shaped plot from four sides (-z96 done), full-plot button (-z96 done); draw the plot by tapping corners / CAD polyline (-z99 done); plots with an inward corner (-z101 done), building following a slanted side (done z102), corner plot (-z97 done), outside stair (-z98: side, G+1; -z101: back wall, dog-leg for G+2 and higher; front -z106 done), full-width front verandah (-z97 done).
 8. Owner's list of 26 Nov — kept for later (owner said: pending): rental house (-z106 done: 1 RK / 1 BHK / 2 BHK units, owner's flat; -z107 shops below), farmhouse / village house (-z106 done: cattle shed, grain store, aangan, tractor shed, tile roof; -z107 biogas, well, solar pump), government scheme buildings (PMAY house, community hall, toilet block, godown) to their type designs.
 10. Owner 30 Nov: (-z143 done: plan from the user's CAD line drawing.) Pending, owner said later: plan from a photo of a hand / line drawing with dimensions written (needs either an AI vision key on the server or a trace-on-photo tool + OCR of dimensions); better layout options (courtyard / L / U / central-hall arrangements, room-position choices, drag rooms).
+11. DAR 2023 line-by-line check against the PDF (Vol I and II, 14.09.2023) — waiting for the owner to upload the two PDFs (cpwd.gov.in not reachable from the build machine).
 
 ## D. Other
 1. Design Studio sheets: (-z20: scales 1:15 / 30 / 40 / 60 added so views are larger.) Still open: labels that overlap — needs the owner to point at a sheet where it happens.
