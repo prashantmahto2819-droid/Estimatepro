@@ -13,7 +13,8 @@
   function fx(v) { var x = +v; return isFinite(x) ? x : null; }
 
   /* status of one estimate line */
-  U.anStatus = function (d, it) {
+  U.anStatus = function (d, it) { return EP.withGst(d, function () { return an0_Status(d, it); }); };
+  function an0_Status(d, it) {
     var lr = EP.lineRates(d, it), inf = EP.itemInfo(it), out = { lr: lr, inf: inf, level: "ok", msg: "" };
     if (it.b === "x") { var nc = EP.nsCalc(it.x || {}); out.level = nc ? "ok" : "warn"; out.msg = nc ? "NS item with its own analysis" : "NS item without analysis — rate typed by hand"; return out; }
     if (inf.missing) { out.level = "err"; out.msg = "Item not found in the SOR"; return out; }
@@ -46,7 +47,8 @@
     if (Math.abs(l.r - base) / base < 0.05) return { msg: "Unit check: the rate ₹" + inr(l.r) + " is the basic rate per " + bu + ", but the quantity is in " + l.unit + ". Per " + l.unit + " it should be ₹" + inr(expect) + ".", r: EP.r2(expect) };
     return null;
   }
-  U.anTable = function (d, it, R) {
+  U.anTable = function (d, it, R) { return EP.withGst(d, function () { return an0_Table(d, it, R); }); };
+  function an0_Table(d, it, R) {
     var st = U.anStatus(d, it), inf = st.inf, lr = st.lr, B = EP.BOOKS[it.b];
     var sl = EP.slOf ? EP.slOf(d, it) : "", pn = (d.parts.filter(function (p) { return p.id === it.part; })[0] || {}).name || "";
     var h = "<div class='anbox'><div class='row' style='gap:8px;flex-wrap:wrap;align-items:baseline'><strong>" + esc(pn) + " item " + esc(sl) + "</strong><span>" + esc(it.b === "x" ? "Non-SOR item" : (B ? B.short : it.b) + " item No. " + it.c) + " · per " + esc(inf.unit) + "</span>" +
@@ -175,7 +177,8 @@
   }
 
   /* ---------- Analysis check sub-tab ---------- */
-  U.anCheckView = function (d) {
+  U.anCheckView = function (d) { return EP.withGst(d, function () { return an0_CheckView(d); }); };
+  function an0_CheckView(d) {
     var R = E().ro(), rows = [], cnt = { ok: 0, info: 0, warn: 0, err: 0 };
     d.parts.forEach(function (p) { EP.partItems(d, p.id).forEach(function (it, i) { var st = U.anStatus(d, it); cnt[st.level]++; rows.push({ p: p, it: it, sl: i + 1, st: st }); }); });
     var only = S.anchk.only;

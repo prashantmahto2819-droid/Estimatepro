@@ -197,6 +197,14 @@
     if (x.t === "i" && x.b && x.c && BOOKS[x.b]) { var a = EP.anRate(x.b, x.c); return a != null ? a : null; }
     return null;
   };
+  /* GST once, at the end (CPWD order of 08.08.2024): when an estimate adds GST in its abstract, the analyses are worked without the GST
+     multiplying factor of the book (DAR 2023 0.2127, DAR 2021 / E&M 0.1405) and without any GST add-on of an NS analysis, and the SOR rate is
+     taken without its GST part — so GST is not counted twice. EP.gstOff is set only while an estimate is being worked out (EP.withGst). */
+  EP.gstOff = false;
+  EP.docGstOff = function (doc) { return !!doc && (+doc.gst || 0) > 0 && doc.gstIn !== true; };
+  EP.withGst = function (doc, fn) { var was = EP.gstOff; EP.gstOff = EP.docGstOff(doc); try { return fn(); } finally { EP.gstOff = was; } };
+  var isGst = function (label) { return /\bGST\b|goods and services tax/i.test(label || ""); };
+  EP.isGstAdd = isGst;
   /* Build-up of an analysis with current basic rates (+ optional line edits). Anchored on the book's own build-up rate. */
   EP.build = function (c, ov, depth, b, anX) {
     b = b || "cpwd"; var B = BK(b), an = anX || EP.anOf(b, c); if (!an) return null; depth = depth || 0;
@@ -225,24 +233,25 @@
       return { lines: lines, sub: lines.reduce(function (a, x) { return a + x.amt; }, 0) };
     }
     var o0 = calc(false), o1 = calc(true);
-    function addons(res, base, useOv) {
+    function addons(res, base, useOv, noG) {
       var run = res.sub, out = [];
       an.A.forEach(function (a, j) {
         var pct = useOv && ov && ov.adds && ov.adds[j] != null ? ov.adds[j] : a[0];
+        if (noG && isGst(a[1])) { out.push({ pct: 0, label: a[1], except: !!a[2], part: false, amt: 0, run: run, off: true }); return; }
         var ex = 0; if (a[4]) res.lines.forEach(function (x, i) { var f = an.L[i] ? an.L[i][8] : ({ R: "R", L: "L", P: "T" }[x.sec] || ""); if (f && a[4].indexOf(f) >= 0) ex += x.amt; });
         var add = a[2] ? a[3] * (base.sub ? res.sub / base.sub : 1) : (run - ex) * pct / 100;
         run += add; out.push({ pct: pct, label: a[1], except: !!a[2], part: !!a[4] && Math.abs(ex) > 0.0001, amt: add, run: run });
       });
       return { adds: out, total: run };
     }
-    var a0 = addons(o0, o0, false), a1 = addons(o1, o0, true);
+    var g0 = EP.gstOff, a0 = addons(o0, o0, false), a1 = addons(o1, o0, true, g0), a0n = g0 ? addons(o0, o0, false, true) : a0;
     var ratio = a0.total ? a1.total / a0.total : 1;
     var basis = an.b || 1, rate = anchor * ratio, adj = rate * basis - a1.total, adj0 = adj;
     if (Math.abs(adj) < 0.005 * Math.max(1, Math.abs(rate * basis))) adj = 0;
     var noAdj = !!((an.pure && a1.total > 0) || (ov && (ov.noAdj || ov.basis) && (adj || ov.basis)));
     if (ov && ov.basis > 0) basis = +ov.basis;
     if (noAdj) { rate = a1.total / basis; adj = 0; }
-    return { rate: rate, anchor: anchor, lines: o1.lines, adds: a1.adds, sub: o1.sub, total: a1.total, basis: basis, say: an.s, src: an.src || "", note: an.note || "",
+    return { rate: rate, anchor: anchor, lines: o1.lines, adds: a1.adds, sub: o1.sub, total: a1.total, basis: basis, sorF: a0.total ? a0n.total / a0.total : 1, gstOff: g0, say: an.s, src: an.src || "", note: an.note || "",
       adj: adj, adjPct: a1.total ? adj / a1.total * 100 : 0, adjNote: B.adjNote || "difference between the book's printed rate and its standard analysis", ref: B.refLabel ? B.refLabel(an) : "", far: an.far != null ? an.far : null, noAdj: noAdj, adjDropped: noAdj && !an.pure ? adj0 : 0, admin: !!an.admin };
   };
   /* Library-level analysis ("updated") rate. Default: the item's rate analysis with current basic rates; items without analysis: SOR. */
@@ -260,10 +269,15 @@
   var memo = {}, doubt = {}, OLDBOOK = { mp: 1 };
   EP.bump = function () { memo = {}; doubt = {}; };
   /* the book analysis was set aside (rate it gave), or undefined */
-  EP.anDoubt = function (b, c) { EP.anRate(b, c); return doubt[b + "|" + c]; };
+  EP.anDoubt = function (b, c) { var was = EP.gstOff; EP.gstOff = false; try { EP.anRate(b, c); } finally { EP.gstOff = was; } return doubt[b + "|" + c]; };
+  /* the SOR rate without its GST part (for an estimate that adds GST at the end) */
+  var GSTX = { cpwd23: 0.2127, cpwd: 0.1405, em22: 0.1405 };
+  EP.sorNoGst = function (b, c) { var s = EP.sorRate(b, c); if (s == null || !GSTX[b]) return s;
+    if (EP.hasAn(b, c)) { var bu = EP.build(c, null, 0, b); if (bu && bu.gstOff && bu.sorF > 0 && bu.sorF <= 1) return EP.roundRate(b, s * bu.sorF); }
+    return EP.roundRate(b, s / (1 + GSTX[b])); };
   /* a rate in an estimate far from the SOR rate: a short note to check it, else "" */
   EP.rateCheck = function (lr) { if (!lr || !(lr.s > 0) || lr.a == null) return ""; var r = lr.a / lr.s; if (lr.a <= 0) return "updated rate is " + lr.a + " — not possible"; if (r < 0.5 || r > 2) return "updated rate ₹" + lr.a + " is " + Math.round(r * 100) + "% of the SOR rate ₹" + lr.s + " — check the rate analysis (quantities, basis, unit)"; return ""; };
-  EP.anRate = function (b, c) { var k = b + "|" + c; if (!(k in memo)) memo[k] = anRateRaw(b, c, 0); return memo[k]; };
+  EP.anRate = function (b, c) { var k = b + "|" + c + (EP.gstOff ? "|g" : ""); if (!(k in memo)) memo[k] = anRateRaw(b, c, 0); return memo[k]; };
   EP.modeLabel = function (b, c) {
     var o = EP.itemOvr(b, c), it = EP.item(b, c);
     if (o && o.mode === "manual") return "Entered rate";
@@ -492,7 +506,7 @@
       return { l: l, desc: inf.desc, unit: inf.unit, r: r, q: q, mc: mc, amt: r != null && q != null ? r * q : 0 };
     });
     var sub = lines.reduce(function (a, v) { return a + v.amt; }, 0), run = sub;
-    var adds = (ns.A || []).map(function (a) { var p = EP.ev(a.p) || 0, amt = run * p / 100; run += amt; return { pct: p, label: a.l || "", amt: amt, run: run }; });
+    var adds = (ns.A || []).filter(function (a) { return !(EP.gstOff && isGst(a.l)); }).map(function (a) { var p = EP.ev(a.p) || 0, amt = run * p / 100; run += amt; return { pct: p, label: a.l || "", amt: amt, run: run }; });
     var bq = EP.ev(ns.bq); if (!bq || bq <= 0) bq = 1;
     var raw = run / bq, st = EP.ev(ns.rnd == null ? "0.05" : ns.rnd) || 0.01;
     var rate = st === 0.05 ? EP.r05(raw) : Math.round(raw / st) * st;
@@ -574,20 +588,23 @@
     var bu = EP.build(it.c, ov, 0, it.b, cx); if (bu) { bu.custom = true; bu.adjDropped = 0; } return bu;
   };
   EP.hasEstEdits = function (it) { var ab = it && it.ab; return !!(ab && (Object.keys(ab.lines || {}).length || Object.keys(ab.adds || {}).length || (ab.extra || []).length || ab.noAdj || ab.basis || ab.custom) && !(ab.custom && EP.hasAn(it.b, it.c))); };
-  EP.lineRates = function (doc, it) {
-    var s, a, how;
+  EP.lineRates = function (doc, it) { return EP.withGst(doc, function () { return lineRates0(doc, it); }); };
+  function lineRates0(doc, it) {
+    var s, a, how, gOff = EP.gstOff;
     if (it.b === "x") { var x = it.x || {}, nc = EP.nsCalc(x); s = EP.ev(x.sor); a = EP.ev(x.an); if (nc) { if (s == null) s = nc.rate; if (a == null) a = nc.rate; how = "NS item analysis"; } else { if (a == null) a = s; how = x.src || "Non-SOR"; } }
     else {
-      s = EP.sorRate(it.b, it.c);
+      s = gOff ? EP.sorNoGst(it.b, it.c) : EP.sorRate(it.b, it.c);
       var o = EP.itemOvr(it.b, it.c), lib = EP.anRate(it.b, it.c);
+      if (gOff && EP.anDoubt(it.b, it.c) != null) lib = s;
       if (doc.basis === "sor" && !(o && (o.mode === "manual" || o.mode === "build"))) { a = s; how = "SOR rate"; }
       else { a = lib; how = EP.modeLabel(it.b, it.c); }
     }
     if (it.b !== "x" && EP.hasEstEdits(it) && doc.basis !== "sor") { var bu = EP.itemBuild(it); if (bu && !(bu.custom && !(bu.total > 0))) { a = EP.roundRate(it.b, bu.rate); how = bu.custom ? "Rate analysis made for this estimate" : "Analysis edited for this estimate"; } }
     var ov = EP.ev(it.anr); if (ov != null) { a = ov; how = "Entered for this estimate"; }
     var q = EP.itemQty(doc, it);
+    if (gOff && it.b !== "x" && how && how !== "SOR rate" && !/GST/.test(how)) how += " (without GST — GST added in the abstract)";
     return { s: s, a: a, q: q, sa: s != null ? EP.r2(s * q) : 0, aa: a != null ? EP.r2(a * q) : 0, how: how };
-  };
+  }
   EP.partItems = function (doc, pid) { return doc.items.filter(function (i) { return i.part === pid; }); };
   EP.totals = function (doc) {
     var parts = doc.parts.map(function (p) {

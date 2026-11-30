@@ -221,6 +221,7 @@
           var tot = r; ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(bu.sub), X.S.bnum, "SUM(G" + (first + 1) + ":G" + r + ")"); box(ws, r, n); r++;
           var anA = custom ? null : EP.anOf(it.b, it.c);
           bu.adds.forEach(function (a, j) {
+            if (a.off) return;
             ws.set(r, 1, "Add " + a.pct + "% " + (a.label || "").replace(/^\s*\d+(\.\d+)?\s*%\s*/, "") + (a.except || a.part ? " (on part of cost)" : ""), X.S.text);
             ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except ? null : a.part ? partAdd(anA, j, bu, tot, a.pct) : "G" + (tot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var add = r; r++;
             ws.set(r, 1, j === bu.adds.length - 1 ? "Cost for " + bu.basis + " " + inf.unit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (tot + 1) + "+G" + (add + 1)); box(ws, r, n); tot = r; r++;
@@ -264,6 +265,7 @@
         var stot = r; ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(sbu.sub), X.S.bnum, "SUM(G" + (sfirst + 1) + ":G" + r + ")"); box(ws, r, n); r++;
         if (!sbu.adj && !sbu.noAdj && Math.abs(sbu.rate * sbu.basis - sbu.total) >= 0.01) { sbu = Object.assign({}, sbu, { adj: sbu.rate * sbu.basis - sbu.total }); sbu.adjPct = sbu.total ? sbu.adj / sbu.total * 100 : 0; }
         sbu.adds.forEach(function (a, j) {
+          if (a.off) return;
           ws.set(r, 1, "Add " + a.pct + "% " + (a.label || "").replace(/^\s*\d+(\.\d+)?\s*%\s*/, "") + (a.except || a.part ? " (on part of cost)" : ""), X.S.text);
           ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except ? null : a.part ? partAdd(san, j, sbu, stot, a.pct) : "G" + (stot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var sadd = r; r++;
           ws.set(r, 1, j === sbu.adds.length - 1 ? "Cost for " + EP.r3(sbu.basis) + " " + sunit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (stot + 1) + "+G" + (sadd + 1)); box(ws, r, n); stot = r; r++;
@@ -467,7 +469,8 @@
   }
 
   /* which: all | meas | an | abs | gen | boq */
-  EP.buildWorkbook = function (doc, which) {
+  EP.buildWorkbook = function (doc, which) { return EP.withGst(doc, function () { return buildWorkbook0(doc, which); }); };
+  function buildWorkbook0(doc, which) {
     X = window.XW; var wb = X.book(), ctx = { qtyRow: {}, anRow: {}, partTot: {}, absRow: {} }, all = which === "all";
     // Build hidden-order: Measurement and Analysis first so the abstract can link to them.
     if (all) { measurement(wb, doc, ctx); analysis(wb, doc, ctx); abstract(wb, doc, ctx, true); general(wb, doc, ctx, true); summary(wb, doc); boq(wb, doc, ctx, true); generalQty(wb, doc, ctx, true); combinedAbstract(wb, doc, ctx, true); combinedGeneral(wb, doc, ctx); }
@@ -480,7 +483,7 @@
     else if (which === "gen") general(wb, doc, ctx, false);
     else if (which === "boq") boq(wb, doc, ctx, false);
     return wb.blob();
-  };
+  }
   EP.download = function (blob, filename) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
