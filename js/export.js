@@ -124,11 +124,13 @@
       if ((l.t === "m" || (l.t === "mc" && !l.c)) && (l.qs || []).some(function (z) { return EP.ev(z.r) != null; })) quotes.push(cl);
     });
     var tot = r; ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(c.sub), X.S.bnum, "SUM(G" + (first + 1) + ":G" + r + ")"); box(ws, r, n); r++;
+    var lastOn = -1; c.adds.forEach(function (a, j) { if (!a.off) lastOn = j; });
     c.adds.forEach(function (a, j) {
+      if (a.off) return;
       ws.set(r, 1, "Add " + a.pct + "% " + a.label, X.S.text); ws.set(r, 6, EP.r2(a.amt), X.S.num, "G" + (tot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var add = r; r++;
-      ws.set(r, 1, j === c.adds.length - 1 ? "Cost for " + c.basis + " " + inf.unit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (tot + 1) + "+G" + (add + 1)); box(ws, r, n); tot = r; r++;
+      ws.set(r, 1, j === lastOn ? "Cost for " + c.basis + " " + inf.unit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (tot + 1) + "+G" + (add + 1)); box(ws, r, n); tot = r; r++;
     });
-    if (!c.adds.length) { ws.set(r, 1, "Cost for " + c.basis + " " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(c.total), X.S.bnum, "G" + (tot + 1)); box(ws, r, n); tot = r; r++; }
+    if (lastOn < 0) { ws.set(r, 1, "Cost for " + c.basis + " " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(c.total), X.S.bnum, "G" + (tot + 1)); box(ws, r, n); tot = r; r++; }
     if (c.basis !== 1) { ws.set(r, 1, "Cost for 1 " + inf.unit, X.S.btext); ws.set(r, 6, EP.r2(c.raw), X.S.bnum, "G" + (tot + 1) + "/" + c.basis); box(ws, r, n); r++; }
     var typed = EP.ev(it.x.an) != null || EP.ev(it.anr) != null;
     ws.set(r, 1, typed ? "Updated rate adopted (entered): " + lr.how : "Say (updated rate)", X.S.btext); ws.set(r, 6, lr.a, X.S.bnum); box(ws, r, n); ctx.anRow[key] = r; r++;
@@ -224,7 +226,7 @@
             if (a.off) return;
             ws.set(r, 1, "Add " + a.pct + "% " + (a.label || "").replace(/^\s*\d+(\.\d+)?\s*%\s*/, "") + (a.except || a.part ? " (on part of cost)" : ""), X.S.text);
             ws.set(r, 6, EP.r2(a.amt), X.S.num, a.except ? null : a.part ? partAdd(anA, j, bu, tot, a.pct) : "G" + (tot + 1) + "*" + a.pct + "/100"); box(ws, r, n); var add = r; r++;
-            ws.set(r, 1, j === bu.adds.length - 1 ? "Cost for " + bu.basis + " " + inf.unit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (tot + 1) + "+G" + (add + 1)); box(ws, r, n); tot = r; r++;
+            ws.set(r, 1, j === bu.adds.map(function (x) { return !x.off; }).lastIndexOf(true) ? "Cost for " + bu.basis + " " + inf.unit : "TOTAL", X.S.btext); ws.set(r, 6, EP.r2(a.run), X.S.bnum, "G" + (tot + 1) + "+G" + (add + 1)); box(ws, r, n); tot = r; r++;
           });
           /* the difference between the rate the app uses and this build-up is always shown, so the sheet adds up to the rate in the abstract */
           if (!bu.adj && !bu.noAdj && Math.abs(bu.rate * bu.basis - bu.total) >= 0.01) { bu = Object.assign({}, bu, { adj: bu.rate * bu.basis - bu.total }); bu.adjPct = bu.total ? bu.adj / bu.total * 100 : 0; }

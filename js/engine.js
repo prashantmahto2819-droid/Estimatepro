@@ -506,7 +506,7 @@
       return { l: l, desc: inf.desc, unit: inf.unit, r: r, q: q, mc: mc, amt: r != null && q != null ? r * q : 0 };
     });
     var sub = lines.reduce(function (a, v) { return a + v.amt; }, 0), run = sub;
-    var adds = (ns.A || []).filter(function (a) { return !(EP.gstOff && isGst(a.l)); }).map(function (a) { var p = EP.ev(a.p) || 0, amt = run * p / 100; run += amt; return { pct: p, label: a.l || "", amt: amt, run: run }; });
+    var adds = (ns.A || []).map(function (a) { if (EP.gstOff && isGst(a.l)) return { pct: 0, label: a.l || "", amt: 0, run: run, off: true }; var p = EP.ev(a.p) || 0, amt = run * p / 100; run += amt; return { pct: p, label: a.l || "", amt: amt, run: run }; });
     var bq = EP.ev(ns.bq); if (!bq || bq <= 0) bq = 1;
     var raw = run / bq, st = EP.ev(ns.rnd == null ? "0.05" : ns.rnd) || 0.01;
     var rate = st === 0.05 ? EP.r05(raw) : Math.round(raw / st) * st;

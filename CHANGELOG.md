@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z147
+- NS analysis panel and the NS rate shown in the measurement editor now worked inside EP.withGst(doc): a GST add-on is kept in its place (index unchanged for editing) with pct 0 and off: true, shown struck out with a note; Excel NS analysis leaves it out. Owner's screenshot: NS plain lining still showed + 21.27 % GST with header GST 18 %. Test: NS item 13,134.35 with GST 0 → 10,830.70 with GST 18 %.
+
 ## 2026.11.21-z146
 - Book data: 980 analysis lines in cpwd23.json (591 items) had the unit read into the end of the description and an empty unit (e.g. 8.27.1 hollock wood: 10 cudm; screws: 100 nos; machines: day). Unit moved to the unit column; for basic-rate codes the description is the basic name, any working text after it (— 500cm x 50mm x 25mm …). 977 fixed, 3 left (11.44 lines 4.18 / 4.12 per bag, 14.26.1.1 working text). Also cpwd 1, em22 1, mppwd25 17. Numbers unchanged: all 3,098 DAR 2023 analyses still add up to the printed DSR rate within 2 %. Line-by-line check against the DAR PDF still to do (cpwd.gov.in not reachable from the build machine; owner to upload the PDFs).
 

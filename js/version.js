@@ -1,5 +1,5 @@
 /* App version + "what's new" — the super admin is offered to send this on WhatsApp after each upload. Change both with every release. */
-window.EP_VER = "2026.11.21-z146";
-window.EP_NOTES = "Rate analyses (CPWD DAR 2023 and others): the unit of 977 analysis lines that had been read into the description (10 cudm, 100 nos, day \u2026) is now in the Unit column and the description starts with the material / labour name \u2014 e.g. 8.27.1 Hollock wood in planks, 10 cudm, 330. Quantities and rates unchanged (all 3,098 DAR 2023 analyses add up to the printed DSR rate).";
+window.EP_VER = "2026.11.21-z147";
+window.EP_NOTES = "NS item rate analysis: when GST % is set in the header, the GST (0.2127) line of the NS analysis is now shown struck out with \u201cnot added here \u2014 GST is added once in the abstract\u201d, and the rate is worked without it (the screen, the abstract and Excel agree).";
 /* pictures of this update: [file in /updates, caption]. Shown to the owner with the WhatsApp "what's new" message. */
 window.EP_PICS = [];
