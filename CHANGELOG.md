@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z152
+- Items list find box (#est-find): filters rows of the open part in place (no re-render, focus kept) by Sl no. (#n), code, book, description, remarks and measurement details (all words must match); empty sections hidden; matches highlighted; count + buttons for other parts with matches; Esc clears; kept after re-render (MutationObserver). Column minimum widths (CWMIN) on drag and on saved widths; number cells no longer overflow.
+
 ## 2026.11.21-z151
 - Items & measurement list: view bar (List / Section-wise, Full description, Reset column widths, Arrange items section-wise; saved in localStorage ep.estview). Section = SOR chapter of the item (book ch names), NS items together; section heading rows with item count, SOR and updated sub-totals, fold / unfold. Drag handle ⠿ per item and per section (pointer events, mouse + touch, auto-scroll; drop line shown); moving keeps the part, Undo works. Column widths: colgroup + border handles (table-layout fixed, horizontal scroll). Description click toggles full text. Updated-rate note shortened to “Analysis · GST in abstract”. Tested: drag item, drag section, arrange, resize, wrap.
 

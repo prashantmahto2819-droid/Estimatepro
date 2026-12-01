@@ -186,7 +186,7 @@
   ];
   var TYPES = [["+", "Add"], ["-", "Deduct"], ["h", "Heading"], ["st", "Sub-total"], ["nt", "Net total (adds − deductions)"], ["ref", "Add qty of another item"], ["refm", "Deduct qty of another item"], ["bbs", "Steel bar (BBS)"], ["pc", "Add % extra on rows above"]];
   /* ---- items list view: section-wise grouping, column widths, drag & drop ---- */
-  var CW0 = [30, 44, 150, 320, 60, 90, 90, 110, 170, 120, 190];
+  var CW0 = [30, 44, 150, 320, 60, 90, 90, 110, 170, 120, 190], CWMIN = [24, 36, 90, 120, 44, 60, 70, 90, 100, 90, 120];
   function view() { if (!S.est.view) { var v = null; try { v = JSON.parse(localStorage.getItem("ep.estview") || "null"); } catch (e) {} S.est.view = v || {}; } return S.est.view; }
   function saveView() { try { localStorage.setItem("ep.estview", JSON.stringify(S.est.view || {})); } catch (e) {} }
   /* the section of an item: its SOR chapter (sub head), NS items together */
@@ -195,6 +195,19 @@
     var inf = EP.itemInfo(it), code = String(inf.code || it.c || ""), ch = code.split(".")[0], B = EP.BOOKS[it.b] || {}, nm = B.ch && B.ch[ch];
     return { k: it.b + "|" + ch, n: (nm ? ch + " · " + nm : "Chapter " + ch) + (B.name && Object.keys(EP.BOOKS).length > 1 ? "  — " + B.name : "") };
   }
+  /* text an item is found by: Sl no., code, book, description, remarks, measurement details */
+  function findText(d, it, i) { var inf = EP.itemInfo(it); return ("#" + (i + 1) + " " + (inf.code || "") + " " + (it.b === "x" ? "ns non-sor" : ((EP.BOOKS[it.b] || {}).name || "")) + " " + (inf.desc || "") + " " + (it.rem || "") + " " + (it.meas || []).map(function (m) { return m.d || ""; }).join(" ")).toLowerCase(); }
+  function findMatch(txt, q) { if (!q) return true; return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return /^#\d+$/.test(w) ? (" " + txt + " ").indexOf(" " + w + " ") >= 0 : txt.indexOf(w) >= 0; }); }
+  /* hide the rows (and empty sections) that do not match; count matches in the other parts */
+  function applyFind() {
+    var q = (S.est.find || "").trim(), tb = document.querySelector("table.est tbody"), nEl = document.getElementById("est-find-n"); if (!tb) return;
+    var n = 0, shown = {}; [].forEach.call(tb.querySelectorAll("tr.irow"), function (tr) { var ok = findMatch(tr.dataset.ftxt || "", q); tr.style.display = ok ? "" : "none"; if (ok) { n++; shown[tr.dataset.isec] = 1; } tr.classList.toggle("found", !!q && ok); });
+    [].forEach.call(tb.querySelectorAll("tr.secrow"), function (tr) { tr.style.display = !q || shown[tr.dataset.secrow] ? "" : "none"; });
+    if (!nEl) return; if (!q) { nEl.innerHTML = ""; return; }
+    var d = doc(), pid = curPart(), other = []; if (d) d.parts.forEach(function (p) { if (p.id === pid) return; var c = 0; EP.partItems(d, p.id).forEach(function (it, i) { if (findMatch(findText(d, it, i), q)) c++; }); if (c) other.push("<button type='button' class='btn ghost sm' data-part='" + esc(p.id) + "'>" + esc(p.name) + " (" + c + ")</button>"); });
+    nEl.innerHTML = n + " found here" + (other.length ? " · also in " + other.join(" ") : "");
+  }
+  U.estFind = applyFind;
   function secNum(k) { if (k === "~NS") return 1e9; var ch = k.split("|")[1]; return parseFloat(ch) || 9e8; }
   /* move item ids before / after another item (or to the end of a part) — keeps the part's order */
   function moveItems(d, ids, targetId, after) {
@@ -209,8 +222,10 @@
     if (!R && S.est.repl) h += replBar(d);
     if (!R && !S.est.repl) h += dupBar(d, pid);
     if (!R) h += '<div class="row add-row"><div class="grow" style="position:relative"><input id="add-q" class="in" style="width:100%" placeholder="Add item to ' + esc(partName(d, pid)) + ': code (6.34.2, 3.3) or words — English or site words (gitti, sariya, khudai, pcc, wbm)" aria-label="Search items to add" autocomplete="off" value="' + esc(S.est.addQ) + '">' + addDropdown() + '</div><select class="in" id="add-book" aria-label="Search in" style="width:auto">' + bookOpts() + '</select><button type="button" class="btn sec" id="add-x">+ Non-SOR (NS) item</button><button type="button" class="btn sec" data-sub="sugg" title="Buildings, roads, drains, culverts, garden, dust suppression, interior, cladding…">Browse by work type</button></div>';
-    var items = EP.partItems(d, pid), V = view(), cw = V.cw || CW0, secOn = !!V.sec;
+    var items = EP.partItems(d, pid), V = view(), cw = (V.cw || CW0).map(function (w, i) { return Math.max(CWMIN[i] || 24, w); }), secOn = !!V.sec;
     /* view bar: section-wise or plain list, full descriptions, column widths (like Excel: drag a column border) */
+    var fq = S.est.find || "";
+    h += '<div class="row" style="gap:8px;align-items:center;margin:6px 0"><input id="est-find" class="in grow" type="search" placeholder="Find an item in this estimate — code (5.2.2), Sl no. (#12) or words (shuttering, steel)" aria-label="Find an item in this estimate" value="' + esc(fq) + '" autocomplete="off"><span id="est-find-n" class="muted" role="status" style="font-size:13px;white-space:nowrap"></span></div>';
     h += '<div class="row estvbar" style="gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0"><div class="seg" role="group" aria-label="List view"><button type="button" data-evw="list" aria-pressed="' + !secOn + '">List</button><button type="button" data-evw="sec" aria-pressed="' + secOn + '">Section-wise</button></div>' +
       '<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" data-evwrap="1"' + (V.wrap ? " checked" : "") + '> Full description</label>' +
       (V.cw ? '<button type="button" class="btn ghost sm" data-evcw="1">Reset column widths</button>' : "") +
@@ -233,7 +248,7 @@
       var inf = EP.itemInfo(it), r = EP.lineRates(d, it), m = EP.measSum(d, it), open = !!S.est.open[it.id];
       ts += r.sa; ta += r.aa;
       var qcell = m.n ? '<span class="qv">' + U.qfmt(r.q) + "</span>" : "<input class='in small n' id='iq-" + it.id + "' data-iq='" + it.id + "' value='" + esc(it.q || "") + "' inputmode='decimal' aria-label='Quantity'" + (R ? " disabled" : "") + ">";
-      h += "<tr class='irow" + (open ? " open" : "") + (S.est.descOpen && S.est.descOpen[it.id] ? " dopen" : "") + "' data-iid='" + it.id + "' data-isec='" + esc(row.sec.k) + "' data-pic='" + esc(it.b === "x" ? "|" : it.b + "|" + inf.code) + "' data-pdesc='" + esc(inf.desc) + "' data-punit='" + esc(inf.unit) + "'><td class='dh'>" + (R ? "" : "<span class='drag' data-dragit='" + it.id + "' title='Drag to move this item' aria-label='Move item'>⠿</span>") + "</td><td class='num'>" + (i + 1) + "</td><td class='pc' style='white-space:nowrap'><span class='sw " + (it.b.indexOf("u:") === 0 ? "u" : it.b) + "'></span>" + esc(it.b === "x" ? "Non-SOR" : (EP.BOOKS[it.b] || {}).name || "SOR") + "<br><strong>" + esc(inf.code) + "</strong> <button type='button' class='pic-b' data-picb='1' title='Picture of this item' aria-label='Picture of this item'>🖼</button></td><td class='pc'><div class='desc' data-dtog='" + it.id + "' title='Tap to see all / less'>" + esc(inf.desc) + "</div>" + (inf.missing ? "<span class='badge warn'>Not in SOR</span>" : "") + "</td><td>" + esc(inf.unit) + "</td><td class='num'>" + qcell + "</td><td class='num'>" + inr(r.s) + "</td><td class='num'>" + inr(r.sa) + "</td><td class='num'>" + inr(r.a) + (Math.abs((r.a || 0) - (r.s || 0)) > 0.004 ? "<br><span class='badge ed'>" + esc(r.how) + "</span>" : "") + "</td><td class='num'>" + inr(r.aa) + "</td>" +
+      h += "<tr class='irow" + (open ? " open" : "") + (S.est.descOpen && S.est.descOpen[it.id] ? " dopen" : "") + "' data-iid='" + it.id + "' data-ftxt='" + esc(findText(d, it, i)) + "' data-isec='" + esc(row.sec.k) + "' data-pic='" + esc(it.b === "x" ? "|" : it.b + "|" + inf.code) + "' data-pdesc='" + esc(inf.desc) + "' data-punit='" + esc(inf.unit) + "'><td class='dh'>" + (R ? "" : "<span class='drag' data-dragit='" + it.id + "' title='Drag to move this item' aria-label='Move item'>⠿</span>") + "</td><td class='num'>" + (i + 1) + "</td><td class='pc' style='white-space:nowrap'><span class='sw " + (it.b.indexOf("u:") === 0 ? "u" : it.b) + "'></span>" + esc(it.b === "x" ? "Non-SOR" : (EP.BOOKS[it.b] || {}).name || "SOR") + "<br><strong>" + esc(inf.code) + "</strong> <button type='button' class='pic-b' data-picb='1' title='Picture of this item' aria-label='Picture of this item'>🖼</button></td><td class='pc'><div class='desc' data-dtog='" + it.id + "' title='Tap to see all / less'>" + esc(inf.desc) + "</div>" + (inf.missing ? "<span class='badge warn'>Not in SOR</span>" : "") + "</td><td>" + esc(inf.unit) + "</td><td class='num'>" + qcell + "</td><td class='num'>" + inr(r.s) + "</td><td class='num'>" + inr(r.sa) + "</td><td class='num'>" + inr(r.a) + (Math.abs((r.a || 0) - (r.s || 0)) > 0.004 ? "<br><span class='badge ed'>" + esc(r.how) + "</span>" : "") + "</td><td class='num'>" + inr(r.aa) + "</td>" +
         "<td class='acts'><button class='btn " + (open ? "pri" : "sec") + " sm' data-open='" + it.id + "' aria-expanded='" + open + "'>" + (open ? "Close" : "Measure" + (m.n ? " (" + m.n + ")" : "")) + "</button>" + (R ? "" : "<button class='btn ghost sm' data-mv='" + it.id + "|-1' aria-label='Move up'>↑</button><button class='btn ghost sm' data-mv='" + it.id + "|1' aria-label='Move down'>↓</button><button class='btn ghost sm' data-del='" + it.id + "' aria-label='Remove item'>✕</button>") + "</td></tr>";
 
     });
@@ -714,7 +729,7 @@
   document.addEventListener("pointerdown", function (e) {
     var h = e.target.closest && e.target.closest(".cres"); if (!h) return; e.preventDefault();
     var i = +h.dataset.cres, tbl = h.closest("table"), col = tbl.querySelector("col[data-ci='" + i + "']"), x0 = e.clientX, V = view(), cw = (V.cw || CW0).slice(), w0 = cw[i];
-    function mv(ev) { cw[i] = Math.max(28, Math.round(w0 + ev.clientX - x0)); col.style.width = cw[i] + "px"; tbl.style.width = cw.reduce(function (a, b) { return a + b; }, 0) + "px"; }
+    function mv(ev) { cw[i] = Math.max(CWMIN[i] || 28, Math.round(w0 + ev.clientX - x0)); col.style.width = cw[i] + "px"; tbl.style.width = cw.reduce(function (a, b) { return a + b; }, 0) + "px"; }
     function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); V.cw = cw; saveView(); }
     document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
   });
@@ -741,4 +756,9 @@
       if (tgt) change(function (dd) { moveItems(dd, ids, tgt, after); }); }
     document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
   });
+
+  document.addEventListener("input", function (e) { if (e.target && e.target.id === "est-find") { S.est.find = e.target.value; applyFind(); } });
+  document.addEventListener("keydown", function (e) { if (e.target && e.target.id === "est-find" && e.key === "Escape") { e.target.value = ""; S.est.find = ""; applyFind(); } });
+  /* after every render of the list, keep the find filter */
+  new MutationObserver(function () { if ((S.est.find || "") && document.querySelector("table.est tbody tr.irow:not([data-fd])")) { [].forEach.call(document.querySelectorAll("table.est tbody tr.irow"), function (t) { t.setAttribute("data-fd", "1"); }); applyFind(); } }).observe(document.body, { childList: true, subtree: true });
 })();
