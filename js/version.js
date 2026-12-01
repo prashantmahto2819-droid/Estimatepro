@@ -1,5 +1,5 @@
 /* App version + "what's new" — the super admin is offered to send this on WhatsApp after each upload. Change both with every release. */
-window.EP_VER = "2026.11.21-z150";
-window.EP_NOTES = "DAR 2023 check against the official PDFs, second round: 3,022 of 3,101 analyses now verified line by line. This round corrected 139 more \u2014 e.g. all of chapter 14 (repairs) had lines without their codes, so changed labour / material rates did not reach them; 2.2.1 had a missing excavator line; 12.64 / 12.65 basis. 79 special analyses are still to be checked by hand.";
+window.EP_VER = "2026.11.21-z151";
+window.EP_NOTES = "Estimate items list: Section-wise view (items grouped by SOR chapter \u2014 Earth work, Concrete, Brick work \u2026 with section totals, fold / unfold), drag \u283f to move an item or a whole section up or down (mouse and touch), drag a column border to widen it like Excel (saved on the device), Full description switch or tap a description to read all of it, and Arrange items section-wise.";
 /* pictures of this update: [file in /updates, caption]. Shown to the owner with the WhatsApp "what's new" message. */
 window.EP_PICS = [];

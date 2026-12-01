@@ -185,25 +185,60 @@
     ["Stair waist slab — sloping length", "Waist slab, going 2.5 m, rise 1.5 m, width 1.2 m, thickness 0.15 m", "1", "sqrt(2.5^2+1.5^2)", "1.2", "0.15", ""]
   ];
   var TYPES = [["+", "Add"], ["-", "Deduct"], ["h", "Heading"], ["st", "Sub-total"], ["nt", "Net total (adds − deductions)"], ["ref", "Add qty of another item"], ["refm", "Deduct qty of another item"], ["bbs", "Steel bar (BBS)"], ["pc", "Add % extra on rows above"]];
+  /* ---- items list view: section-wise grouping, column widths, drag & drop ---- */
+  var CW0 = [30, 44, 150, 320, 60, 90, 90, 110, 170, 120, 190];
+  function view() { if (!S.est.view) { var v = null; try { v = JSON.parse(localStorage.getItem("ep.estview") || "null"); } catch (e) {} S.est.view = v || {}; } return S.est.view; }
+  function saveView() { try { localStorage.setItem("ep.estview", JSON.stringify(S.est.view || {})); } catch (e) {} }
+  /* the section of an item: its SOR chapter (sub head), NS items together */
+  function secOf(it) {
+    if (it.b === "x") return { k: "~NS", n: "Non-SOR (NS) items" };
+    var inf = EP.itemInfo(it), code = String(inf.code || it.c || ""), ch = code.split(".")[0], B = EP.BOOKS[it.b] || {}, nm = B.ch && B.ch[ch];
+    return { k: it.b + "|" + ch, n: (nm ? ch + " · " + nm : "Chapter " + ch) + (B.name && Object.keys(EP.BOOKS).length > 1 ? "  — " + B.name : "") };
+  }
+  function secNum(k) { if (k === "~NS") return 1e9; var ch = k.split("|")[1]; return parseFloat(ch) || 9e8; }
+  /* move item ids before / after another item (or to the end of a part) — keeps the part's order */
+  function moveItems(d, ids, targetId, after) {
+    var mv = d.items.filter(function (x) { return ids.indexOf(x.id) >= 0; }); if (!mv.length || ids.indexOf(targetId) >= 0) return false;
+    var rest = d.items.filter(function (x) { return ids.indexOf(x.id) < 0; }), t = rest.filter(function (x) { return x.id === targetId; })[0]; if (!t) return false;
+    var at = rest.indexOf(t) + (after ? 1 : 0); mv.forEach(function (x) { x.part = t.part; });
+    d.items = rest.slice(0, at).concat(mv, rest.slice(at)); return true;
+  }
   function viewItems(d) {
     var pid = curPart(), R = ro();
     var h = '<div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg" role="group" aria-label="Parts">' + d.parts.map(function (p) { var n = EP.partItems(d, p.id).length; return '<button type="button" data-part="' + esc(p.id) + '" aria-pressed="' + (p.id === pid) + '">' + esc(p.name) + ' <span class="cnt">(' + n + ")</span></button>"; }).join("") + "</div>" + (R ? "" : '<button type="button" class="btn ghost sm" id="add-part">+ Add part</button>') + "</div>";
     if (!R && S.est.repl) h += replBar(d);
     if (!R && !S.est.repl) h += dupBar(d, pid);
     if (!R) h += '<div class="row add-row"><div class="grow" style="position:relative"><input id="add-q" class="in" style="width:100%" placeholder="Add item to ' + esc(partName(d, pid)) + ': code (6.34.2, 3.3) or words — English or site words (gitti, sariya, khudai, pcc, wbm)" aria-label="Search items to add" autocomplete="off" value="' + esc(S.est.addQ) + '">' + addDropdown() + '</div><select class="in" id="add-book" aria-label="Search in" style="width:auto">' + bookOpts() + '</select><button type="button" class="btn sec" id="add-x">+ Non-SOR (NS) item</button><button type="button" class="btn sec" data-sub="sugg" title="Buildings, roads, drains, culverts, garden, dust suppression, interior, cladding…">Browse by work type</button></div>';
-    var items = EP.partItems(d, pid);
-    h += '<div class="tw"><table class="t est"><thead><tr><th class="num">Sl</th><th>SOR & item</th><th>Description</th><th>Unit</th><th class="num">Qty</th><th class="num">SOR rate ₹</th><th class="num">SOR amount ₹</th><th class="num">Updated rate ₹</th><th class="num">Updated amount ₹</th><th></th></tr></thead><tbody>';
-    var ts = 0, ta = 0;
-    items.forEach(function (it, i) {
+    var items = EP.partItems(d, pid), V = view(), cw = V.cw || CW0, secOn = !!V.sec;
+    /* view bar: section-wise or plain list, full descriptions, column widths (like Excel: drag a column border) */
+    h += '<div class="row estvbar" style="gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0"><div class="seg" role="group" aria-label="List view"><button type="button" data-evw="list" aria-pressed="' + !secOn + '">List</button><button type="button" data-evw="sec" aria-pressed="' + secOn + '">Section-wise</button></div>' +
+      '<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" data-evwrap="1"' + (V.wrap ? " checked" : "") + '> Full description</label>' +
+      (V.cw ? '<button type="button" class="btn ghost sm" data-evcw="1">Reset column widths</button>' : "") +
+      (secOn && !R ? '<button type="button" class="btn ghost sm" data-evarr="1" title="Put the items of each section together, sections in SOR chapter order">Arrange items section-wise</button>' : "") +
+      '<span class="muted" style="font-size:12px">' + (R ? "Drag a column border to widen it." : "Drag ⠿ to move an item" + (secOn ? " or a whole section" : "") + " · drag a column border to widen it · tap a description to see all of it") + "</span></div>";
+    var COLS = ["", "Sl", "SOR & item", "Description", "Unit", "Qty", "SOR rate ₹", "SOR amount ₹", "Updated rate ₹", "Updated amount ₹", ""], NUMC = { 1: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1 };
+    h += '<div class="tw"><table class="t est' + (V.wrap ? " wrapd" : "") + '" style="table-layout:fixed;width:' + cw.reduce(function (a, b) { return a + b; }, 0) + 'px"><colgroup>' + cw.map(function (w, i) { return '<col data-ci="' + i + '" style="width:' + w + 'px">'; }).join("") + "</colgroup><thead><tr>" +
+      COLS.map(function (c, i) { return "<th" + (NUMC[i] ? " class='num'" : "") + " style='position:relative'>" + c + (i < COLS.length - 1 ? "<span class='cres' data-cres='" + i + "' title='Drag to widen / narrow' aria-hidden='true'></span>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
+    var ts = 0, ta = 0, rows = items.map(function (it, i) { return { it: it, i: i, sec: secOf(it) }; });
+    if (secOn) { var so = []; rows.forEach(function (r) { if (so.indexOf(r.sec.k) < 0) so.push(r.sec.k); }); rows.sort(function (a, b) { return so.indexOf(a.sec.k) - so.indexOf(b.sec.k) || a.i - b.i; }); }
+    var lastSec = null, shut = S.est.secShut || (S.est.secShut = {});
+    rows.forEach(function (row) {
+      var it = row.it, i = row.i;
+      if (secOn && row.sec.k !== lastSec) {
+        lastSec = row.sec.k; var mem = rows.filter(function (x) { return x.sec.k === row.sec.k; }), ss = 0, sa = 0; mem.forEach(function (x) { var rr = EP.lineRates(d, x.it); ss += rr.sa; sa += rr.aa; });
+        var sk = pid + "|" + row.sec.k, cl = !!shut[sk];
+        h += "<tr class='secrow' data-secrow='" + esc(row.sec.k) + "'><td class='dh'>" + (R ? "" : "<span class='drag' data-dragsec='" + esc(row.sec.k) + "' title='Drag to move this whole section' aria-label='Move section'>⠿</span>") + "</td><td colspan='6'><button type='button' class='btn ghost sm' data-secshut='" + esc(sk) + "' aria-expanded='" + !cl + "'>" + (cl ? "▸" : "▾") + "</button> <b>" + esc(row.sec.n) + "</b> <span class='muted'>(" + mem.length + " item" + (mem.length > 1 ? "s" : "") + ")</span></td><td class='num'><b>" + inr(ss) + "</b></td><td></td><td class='num'><b>" + inr(sa) + "</b></td><td></td></tr>";
+      }
+      if (secOn && shut[pid + "|" + row.sec.k]) { var rr2 = EP.lineRates(d, it); ts += rr2.sa; ta += rr2.aa; return; }
       var inf = EP.itemInfo(it), r = EP.lineRates(d, it), m = EP.measSum(d, it), open = !!S.est.open[it.id];
       ts += r.sa; ta += r.aa;
       var qcell = m.n ? '<span class="qv">' + U.qfmt(r.q) + "</span>" : "<input class='in small n' id='iq-" + it.id + "' data-iq='" + it.id + "' value='" + esc(it.q || "") + "' inputmode='decimal' aria-label='Quantity'" + (R ? " disabled" : "") + ">";
-      h += "<tr class='irow" + (open ? " open" : "") + "' data-pic='" + esc(it.b === "x" ? "|" : it.b + "|" + inf.code) + "' data-pdesc='" + esc(inf.desc) + "' data-punit='" + esc(inf.unit) + "'><td class='num'>" + (i + 1) + "</td><td class='pc' style='white-space:nowrap'><span class='sw " + (it.b.indexOf("u:") === 0 ? "u" : it.b) + "'></span>" + esc(it.b === "x" ? "Non-SOR" : (EP.BOOKS[it.b] || {}).name || "SOR") + "<br><strong>" + esc(inf.code) + "</strong> <button type='button' class='pic-b' data-picb='1' title='Picture of this item' aria-label='Picture of this item'>🖼</button></td><td class='pc'><div class='desc'>" + esc(inf.desc) + "</div>" + (inf.missing ? "<span class='badge warn'>Not in SOR</span>" : "") + "</td><td>" + esc(inf.unit) + "</td><td class='num'>" + qcell + "</td><td class='num'>" + inr(r.s) + "</td><td class='num'>" + inr(r.sa) + "</td><td class='num'>" + inr(r.a) + (Math.abs((r.a || 0) - (r.s || 0)) > 0.004 ? "<br><span class='badge ed'>" + esc(r.how) + "</span>" : "") + "</td><td class='num'>" + inr(r.aa) + "</td>" +
+      h += "<tr class='irow" + (open ? " open" : "") + (S.est.descOpen && S.est.descOpen[it.id] ? " dopen" : "") + "' data-iid='" + it.id + "' data-isec='" + esc(row.sec.k) + "' data-pic='" + esc(it.b === "x" ? "|" : it.b + "|" + inf.code) + "' data-pdesc='" + esc(inf.desc) + "' data-punit='" + esc(inf.unit) + "'><td class='dh'>" + (R ? "" : "<span class='drag' data-dragit='" + it.id + "' title='Drag to move this item' aria-label='Move item'>⠿</span>") + "</td><td class='num'>" + (i + 1) + "</td><td class='pc' style='white-space:nowrap'><span class='sw " + (it.b.indexOf("u:") === 0 ? "u" : it.b) + "'></span>" + esc(it.b === "x" ? "Non-SOR" : (EP.BOOKS[it.b] || {}).name || "SOR") + "<br><strong>" + esc(inf.code) + "</strong> <button type='button' class='pic-b' data-picb='1' title='Picture of this item' aria-label='Picture of this item'>🖼</button></td><td class='pc'><div class='desc' data-dtog='" + it.id + "' title='Tap to see all / less'>" + esc(inf.desc) + "</div>" + (inf.missing ? "<span class='badge warn'>Not in SOR</span>" : "") + "</td><td>" + esc(inf.unit) + "</td><td class='num'>" + qcell + "</td><td class='num'>" + inr(r.s) + "</td><td class='num'>" + inr(r.sa) + "</td><td class='num'>" + inr(r.a) + (Math.abs((r.a || 0) - (r.s || 0)) > 0.004 ? "<br><span class='badge ed'>" + esc(r.how) + "</span>" : "") + "</td><td class='num'>" + inr(r.aa) + "</td>" +
         "<td class='acts'><button class='btn " + (open ? "pri" : "sec") + " sm' data-open='" + it.id + "' aria-expanded='" + open + "'>" + (open ? "Close" : "Measure" + (m.n ? " (" + m.n + ")" : "")) + "</button>" + (R ? "" : "<button class='btn ghost sm' data-mv='" + it.id + "|-1' aria-label='Move up'>↑</button><button class='btn ghost sm' data-mv='" + it.id + "|1' aria-label='Move down'>↓</button><button class='btn ghost sm' data-del='" + it.id + "' aria-label='Remove item'>✕</button>") + "</td></tr>";
 
     });
-    if (!items.length) h += "<tr><td colspan='10' class='empty'>No items in " + esc(partName(d, pid)) + " yet. Search above to add from CPWD DSOR 2023, CPWD DSR 2021, MPPWD SOR 2017, DSR Horticulture 2018 or your own SOR.</td></tr>";
-    h += "</tbody><tfoot><tr><td colspan='6'>Total " + esc(partName(d, pid)) + "</td><td class='num'>" + inr(ts) + "</td><td></td><td class='num'>" + inr(ta) + "</td><td></td></tr></tfoot></table></div>";
+    if (!items.length) h += "<tr><td colspan='11' class='empty'>No items in " + esc(partName(d, pid)) + " yet. Search above to add from CPWD DSOR 2023, CPWD DSR 2021, MPPWD SOR 2017, DSR Horticulture 2018 or your own SOR.</td></tr>";
+    h += "</tbody><tfoot><tr><td colspan='7'>Total " + esc(partName(d, pid)) + "</td><td class='num'>" + inr(ts) + "</td><td></td><td class='num'>" + inr(ta) + "</td><td></td></tr></tfoot></table></div>";
     var oi = items.filter(function (x) { return S.est.open[x.id]; })[0];
     if (oi) { var inf2 = EP.itemInfo(oi); h += "<div class='panel mpanel' id='mpanel'><div class='row'><h3 class='grow'>Measurement · " + esc(partName(d, pid)) + " item " + EP.slOf(d, oi) + (inf2.code ? " · " + esc(inf2.code) : "") + "</h3><button class='btn ghost sm' data-open='" + oi.id + "'>Close</button></div><p class='muted' style='margin:0'>" + esc(inf2.desc) + "</p>" + measEditor(d, oi) + "</div>"; }
     return h;
@@ -625,6 +660,10 @@
     if (ds.mdup) { var mdp = ds.mdup.split("|"); change(function () { var it = findItem(mdp[0]), ri = +mdp[1]; if (it && it.meas && it.meas[ri]) { var cp = JSON.parse(JSON.stringify(it.meas[ri])); delete cp.src; it.meas.splice(ri + 1, 0, cp); } }); return; }
     if (ds.madd) { var m = ds.madd.split("|"); change(function () { var it = findItem(m[0]); it.meas = it.meas || []; it.meas.push({ k: m[1], d: "", n: m[1] === "+" || m[1] === "-" ? "1" : "" }); }); setTimeout(function () { var it = findItem(m[0]), ri = it.meas.length - 1, n = document.getElementById("m-" + it.id + "-" + ri + "-d"); if (n) n.focus(); }, 60); return; }
     if (ds.mdel) { var md = ds.mdel.split("|"); change(function () { findItem(md[0]).meas.splice(+md[1], 1); }); return; }
+    if (ds.evw) { view().sec = ds.evw === "sec"; saveView(); U.render(); return; }
+    if (ds.evcw) { delete view().cw; saveView(); U.render(); return; }
+    if (ds.secshut) { var shut = S.est.secShut || (S.est.secShut = {}); shut[ds.secshut] = !shut[ds.secshut]; U.render(); return; }
+    if (ds.evarr) { change(function () { var pid2 = curPart(), its = EP.partItems(d, pid2), first = d.items.indexOf(its[0]); var srt = its.map(function (x, i) { return { x: x, i: i, k: secOf(x).k }; }).sort(function (a, b) { return secNum(a.k) - secNum(b.k) || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0) || a.i - b.i; }).map(function (o) { return o.x; }); var rest = d.items.filter(function (x) { return its.indexOf(x) < 0; }); d.items = rest.slice(0, first).concat(srt, rest.slice(first)); }); U.toast("Items arranged section-wise (Undo to go back)"); return; }
     if (ds.mv) { var mv = ds.mv.split("|"); change(function () { var it = findItem(mv[0]), list = EP.partItems(d, it.part), i = list.indexOf(it), j = i + (+mv[1]); if (j < 0 || j >= list.length) return; var a = d.items.indexOf(it), b2 = d.items.indexOf(list[j]); d.items[a] = list[j]; d.items[b2] = it; }); return; }
     if (ds.del) { if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Remove?"; return; } change(function () { d.items = d.items.filter(function (i) { return i.id !== ds.del; }); d.items.forEach(function (i) { (i.meas || []).forEach(function (r) { if (r.ref === ds.del) r.ref = ""; }); }); }); return; }
     if (t.id === "save-def") { saveDefaults(); return; }
@@ -668,4 +707,38 @@
     newEstimate("Weigh-bridge repairs & approach road (example)", d);
   }
   EP.exampleDoc = example;
+
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-dtog]"); if (!t) return; var dop = S.est.descOpen || (S.est.descOpen = {}); dop[t.dataset.dtog] = !dop[t.dataset.dtog]; var trd = t.closest("tr"); if (trd) trd.classList.toggle("dopen", !!dop[t.dataset.dtog]); });
+  document.addEventListener("change", function (e) { var t = e.target; if (t && t.dataset && t.dataset.evwrap) { view().wrap = t.checked; saveView(); U.render(); } });
+  /* column borders: drag to widen / narrow (saved on this device) */
+  document.addEventListener("pointerdown", function (e) {
+    var h = e.target.closest && e.target.closest(".cres"); if (!h) return; e.preventDefault();
+    var i = +h.dataset.cres, tbl = h.closest("table"), col = tbl.querySelector("col[data-ci='" + i + "']"), x0 = e.clientX, V = view(), cw = (V.cw || CW0).slice(), w0 = cw[i];
+    function mv(ev) { cw[i] = Math.max(28, Math.round(w0 + ev.clientX - x0)); col.style.width = cw[i] + "px"; tbl.style.width = cw.reduce(function (a, b) { return a + b; }, 0) + "px"; }
+    function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); V.cw = cw; saveView(); }
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+  });
+  /* drag & drop of an item (⠿) or of a whole section (⠿ on its heading) — mouse and touch */
+  document.addEventListener("pointerdown", function (e) {
+    var g = e.target.closest && e.target.closest("[data-dragit],[data-dragsec]"); if (!g || ro()) return; e.preventDefault();
+    var tb = g.closest("tbody"), isSec = !!g.dataset.dragsec, src = g.closest("tr"), d = doc();
+    var ids = isSec ? [].slice.call(tb.querySelectorAll("tr.irow[data-isec='" + CSS.escape(g.dataset.dragsec) + "']")).map(function (r) { return r.dataset.iid; }) : [g.dataset.dragit];
+    if (isSec) { var pid0 = curPart(); EP.partItems(d, pid0).forEach(function (x) { if (secOf(x).k === g.dataset.dragsec && ids.indexOf(x.id) < 0) ids.push(x.id); }); }
+    src.classList.add("dragging"); var mark = null, tgt = null, after = false;
+    function clear() { if (mark) mark.classList.remove("dropb", "dropa"); mark = null; }
+    function mv(ev) {
+      var el = document.elementFromPoint(ev.clientX, ev.clientY), tr = el && el.closest && el.closest("tr.irow,tr.secrow"); clear(); tgt = null;
+      if (!tr || tr.closest("tbody") !== tb || tr === src) return;
+      var rc = tr.getBoundingClientRect(); after = ev.clientY > rc.top + rc.height / 2;
+      if (tr.classList.contains("secrow")) { var first = tb.querySelector("tr.irow[data-isec='" + CSS.escape(tr.dataset.secrow) + "']"); if (!first) return; tgt = first.dataset.iid; after = false; }
+      else tgt = tr.dataset.iid;
+      if (isSec && tr.classList.contains("irow")) { var k2 = tr.dataset.isec, rowsK = [].slice.call(tb.querySelectorAll("tr.irow[data-isec='" + CSS.escape(k2) + "']")); var edge = after ? rowsK[rowsK.length - 1] : rowsK[0]; tgt = edge && edge.dataset.iid; }
+      if (ids.indexOf(tgt) >= 0) { tgt = null; return; }
+      mark = tr; tr.classList.add(after ? "dropa" : "dropb");
+      var sc = ev.clientY < 90 ? -14 : ev.clientY > innerHeight - 60 ? 14 : 0; if (sc) window.scrollBy(0, sc);
+    }
+    function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); src.classList.remove("dragging"); clear();
+      if (tgt) change(function (dd) { moveItems(dd, ids, tgt, after); }); }
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+  });
 })();

@@ -604,7 +604,7 @@
     if (it.b !== "x" && EP.hasEstEdits(it) && doc.basis !== "sor") { var bu = EP.itemBuild(it); if (bu && !(bu.custom && !(bu.total > 0))) { a = EP.roundRate(it.b, bu.rate); how = bu.custom ? "Rate analysis made for this estimate" : "Analysis edited for this estimate"; } }
     var ov = EP.ev(it.anr); if (ov != null) { a = ov; how = "Entered for this estimate"; }
     var q = EP.itemQty(doc, it);
-    if (gOff && it.b !== "x" && how && how !== "SOR rate" && !/GST/.test(how)) how += " (without GST — GST added in the abstract)";
+    if (gOff && it.b !== "x" && how && how !== "SOR rate" && !/GST/.test(how)) how += " · GST in abstract";
     return { s: s, a: a, q: q, sa: s != null ? EP.r2(s * q) : 0, aa: a != null ? EP.r2(a * q) : 0, how: how };
   }
   EP.partItems = function (doc, pid) { return doc.items.filter(function (i) { return i.part === pid; }); };
