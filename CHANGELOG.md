@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z153
+- GPS Photos (camera) kept 90 days instead of 45: ui-gcam KEEP = 90 (auto-delete cut-off, days-left badges, warning), tab title and help text.
+
 ## 2026.11.21-z152
 - Items list find box (#est-find): filters rows of the open part in place (no re-render, focus kept) by Sl no. (#n), code, book, description, remarks and measurement details (all words must match); empty sections hidden; matches highlighted; count + buttons for other parts with matches; Esc clears; kept after re-render (MutationObserver). Column minimum widths (CWMIN) on drag and on saved widths; number cells no longer overflow.
 

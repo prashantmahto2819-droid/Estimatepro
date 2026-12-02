@@ -323,11 +323,11 @@
 
   /* ---------- GPS Photos tab: all my photos, separate from estimates ---------- */
   S.cam.q = ""; S.cam.selIds = {};
-  var KEEP = 45, DAY = 864e5;
+  var KEEP = 90, DAY = 864e5;
   U.camKeepDays = KEEP;
   function daysLeft(x) { return KEEP - Math.floor((Date.now() - Date.parse(x.taken_at)) / DAY); }
   function leftBadge(n) { return n <= 0 ? "<span class='badge dan'>Deletes today</span>" : "<span class='badge " + (n <= 7 ? "dan" : n <= 15 ? "warn" : "") + "'>Auto-delete in " + n + " day" + (n === 1 ? "" : "s") + "</span>"; }
-  /* photos are kept for 45 days after they are taken, then removed (own photos by the owner's app; everybody's by the super admin's app) */
+  /* photos are kept for 90 days after they are taken, then removed (own photos by the owner's app; everybody's by the super admin's app) */
   var purging = false;
   async function purge() {
     if (purging || !owner()) return; purging = true;
