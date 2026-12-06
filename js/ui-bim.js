@@ -341,6 +341,8 @@
     if (m === "rec") {
       if (C.v3rec) { var rc = C.v3rec; C.v3rec = null; btn("rec", false); try { rc.mr.stop(); } catch (e2) {} if (rc.done) rc.done(); return; }
       var cv = root.querySelector(".v3-cv"); if (!cv.captureStream || !window.MediaRecorder) { U.toast("This browser cannot record the 3D view. Use Chrome or Edge."); return; }
+      /* the ⏺ Record button of the toolbar takes the walkthrough music too (chosen in 🎬 Walkthrough; "No music" there = silent) */
+      if (!C.v3musicNow && !C.v3recTried && EP.walkMusic && (bim(ed).camMusic || "calm") !== "none") { C.v3recTried = true; EP.walkMusic.start(bim(ed).camMusic || "calm").catch(function () { return null; }).then(function (mm) { C.v3musicNow = mm; try { v3mode(ed, C, "rec"); } finally { C.v3recTried = false; } if (!C.v3rec && mm) mm.stop(0); }); return; }
       var mus = C.v3musicNow || null; C.v3musicNow = null;   /* music started by "Record walkthrough" */
       var types = mus ? ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] : ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.4d0028", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"], mt = types.filter(function (x) { return MediaRecorder.isTypeSupported(x); })[0];
       if (!mt) { if (mus) mus.stop(0); U.toast("This browser cannot record video."); return; }
@@ -352,7 +354,7 @@
       mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
       mr.onstop = function () { var blob = new Blob(chunks, { type: mt }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((ed.doc.d.name || "model").replace(/[^\w\- ]+/g, "") || "model") + "-3d." + (mt.indexOf("mp4") >= 0 ? "mp4" : "webm"); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); U.toast("Video saved (" + (blob.size / 1e6).toFixed(1) + " MB)."); };
       mr.start(500); C.v3rec = { mr: mr, auto: true, done: recDone, mus: mus }; btn("rec", true); var keep = setInterval(function () { if (!C.v3rec || !C.v3 || C.v3.dead) { clearInterval(keep); return; } C.v3.dirty = true; }, 33);
-      say("Recording… now use Walk, Spin or Tour. Press Record again to stop and save the video.");
+      say("Recording" + (mus ? " with music" : " (no music)") + "… now use Walk, Spin or Tour. Press Record again to stop and save the video.");
       return;
     }
     if (m === "measure") {

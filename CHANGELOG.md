@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z171
+- Toolbar ⏺ Record starts the walkthrough music (bim.camMusic, default calm) before recording; message says whether music is recorded. Music gain 0.9 → 2.2 (compressor after it).
+
 ## 2026.11.21-z170
 - view3d: softEdges — the rounded-edge composite pass in the live view (toggle ◔ Rounded edges; off by default, it gives up MSAA).
 - Granite looks: blue pearl, rosy pink, kashmir gold, coffee brown, lakha red, sira grey; light / coloured granites and quartz use the speckled picture (terrazzo_tiles), dark ones the veined one; all offered for granite cladding.

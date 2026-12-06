@@ -5,6 +5,7 @@
 (function () {
   "use strict";
   var EP = window.EP = window.EP || {};
+  var VOL = 2.2;   /* loudness of the music in the video (a limiter follows) */
   var BUILT = [["calm", "Calm piano (built-in)"], ["warm", "Warm ambient (built-in)"], ["bright", "Bright and light (built-in)"]];
   /* ---- user music on this device ---- */
   var DBN = "ep_walkmusic", ST = "files";
@@ -46,7 +47,7 @@
   M.renderOffline = function (id, sec, rate) {
     if (!id || id === "none" || !window.OfflineAudioContext) return Promise.resolve(null); rate = rate || 48000;
     var ctx = new OfflineAudioContext(2, Math.ceil(sec * rate), rate), master = ctx.createGain(), comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
-    var fo = Math.min(3, sec / 4); master.gain.setValueAtTime(0, 0); master.gain.linearRampToValueAtTime(0.9, Math.min(2, sec / 4)); master.gain.setValueAtTime(0.9, Math.max(0, sec - fo)); master.gain.linearRampToValueAtTime(0, sec);
+    var fo = Math.min(3, sec / 4); master.gain.setValueAtTime(0, 0); master.gain.linearRampToValueAtTime(VOL, Math.min(2, sec / 4)); master.gain.setValueAtTime(VOL, Math.max(0, sec - fo)); master.gain.linearRampToValueAtTime(0, sec);
     var go = function () { return ctx.startRendering(); };
     if (PIECES[id]) { composer(ctx, master, id, sec); return go(); }
     return M.get(id).then(function (rec) { if (!rec || !rec.blob) return null; return rec.blob.arrayBuffer().then(function (ab) { return ctx.decodeAudioData(ab); }).then(function (buf) { var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(master); src.start(0); return go(); }); });
@@ -56,7 +57,7 @@
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return Promise.resolve(null);
     var ctx = new AC(), master = ctx.createGain(), comp = ctx.createDynamicsCompressor(), dest = ctx.createMediaStreamDestination();
     master.gain.value = 0; master.connect(comp); comp.connect(dest); comp.connect(ctx.destination);
-    var fadeIn = function () { master.gain.setValueAtTime(0, ctx.currentTime); master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 2.0); };
+    var fadeIn = function () { master.gain.setValueAtTime(0, ctx.currentTime); master.gain.linearRampToValueAtTime(VOL, ctx.currentTime + 2.0); };
     var make = function (stopSrc) { return { stream: dest.stream, ctx: ctx, stop: function (fade) { fade = fade == null ? 2 : fade; var t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + fade); setTimeout(function () { try { stopSrc(); } catch (e) {} try { ctx.close(); } catch (e) {} }, fade * 1000 + 200); } }; };
     return (ctx.state === "suspended" ? ctx.resume() : Promise.resolve()).then(function () {
       if (PIECES[id]) { var c = composer(ctx, master, id); fadeIn(); return make(function () { c.stop(); }); }
