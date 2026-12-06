@@ -1,6 +1,7 @@
 -- Estimate Pro — devices per licence (run once in Supabase → SQL editor; safe to run again).
 -- Every user may use the app on `profiles.device_limit` devices (default 1). A new device can take the place
--- of the oldest one at most 3 times in 24 hours. The super admin sets the limit per user in the Users tab.
+-- of the oldest one at most 3 times in 24 hours for each device allowed. On a multi-device licence a device that has not
+-- opened the app for 3 days gives up its place by itself. The super admin sets the limit per user in the Users tab.
 
 alter table public.profiles add column if not exists device_limit integer not null default 1;
 
@@ -49,12 +50,21 @@ begin
   had := found;
   if not had then
     select count(*) into n from user_devices where user_id = uid;
+    -- a multi-device licence: places held by devices that have not opened the app for 3 days (an old phone, a browser whose
+    -- data was cleared, a second browser on the same computer) are freed by themselves, oldest first, so a new device just works
+    if n >= lim and lim > 1 then
+      with gone as (
+        delete from user_devices d using (select device_id from user_devices where user_id = uid and last_seen < now() - interval '3 days' order by last_seen asc limit (n - lim + 1)) o
+          where d.user_id = uid and d.device_id = o.device_id returning d.device_id, d.label)
+      insert into user_device_log (user_id, device_id, label, kind) select uid, device_id, label, 'expired' from gone;
+      select count(*) into n from user_devices where user_id = uid;
+    end if;
     if n < lim then
       insert into user_devices (user_id, device_id, label) values (uid, p_dev, lbl);
       insert into user_device_log (user_id, device_id, label, kind) values (uid, p_dev, lbl, 'add');
     elsif p_take then
       select count(*) into takes from user_device_log where user_id = uid and kind = 'takeover' and at > now() - interval '24 hours';
-      if takes >= 3 and rl is distinct from 'super_admin' then
+      if takes >= 3 * lim and rl is distinct from 'super_admin' then   -- 3 changes a day for each device allowed
         return jsonb_build_object('ok', false, 'reason', 'too_many', 'limit', lim, 'devices', ep_dev_list(uid, p_dev));
       end if;
       delete from user_devices d using (select device_id from user_devices where user_id = uid order by last_seen asc limit (n - lim + 1)) o

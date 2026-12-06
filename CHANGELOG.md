@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z174
+- server/devices.sql device_check: on a multi-device licence, devices unseen for 3 days are removed (logged as expired) when a new device needs a place; takeovers allowed 3 × limit per 24 h. ui-devices wording and history label. The SQL has to be run again in Supabase.
+
 ## 2026.11.21-z173
 - smoothExport: encoder errors are caught (encode / flush guarded); one automatic restart with hardwareAcceleration prefer-software and a Baseline profile; real error text shown.
 - assets5: deco_tipper (coal tipper, 6 wheels, loaded). Tour start switches ▶ Play on when the model has moving vehicles.
