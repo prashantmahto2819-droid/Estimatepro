@@ -429,6 +429,19 @@
   function showPop(ed, C) { var h = C.root.querySelector(".v3-pop"); if (!h) return; if (!C.v3pop) { h.hidden = true; h.innerHTML = ""; return; } h.innerHTML = popHtml(ed, C); h.hidden = false; var bar = C.root.querySelector('.v3-bar'); if (bar) { h.style.top = (bar.offsetHeight + 12) + 'px'; h.style.maxHeight = 'calc(100% - ' + (bar.offsetHeight + 20) + 'px)'; h.style.overflowY = 'auto'; } if (C.v3pop === "paint" && C.matQ) matFilter(C); }
   function paintCursor(C) { var cv = C.v3 && C.v3.cv; if (cv) cv.style.cursor = C.v3pop === "paint" && (C.v3paint || C.v3paintClr) ? "crosshair" : ""; }
   function commitSun(ed, C, patch) { var lv = Object.assign({}, C.sunLive || {}, patch || {}); C.sunLive = null; setBim(ed, function (x) { x.sun = Object.assign({}, B.SUN0, x.sun || {}, lv); }, "Sun"); applySun(ed, C); }
+  /* a plain ZIP (stored, no compression — PNGs are already compressed) */
+  function zipStore(files) {
+    var T = zipStore.T || (zipStore.T = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })());
+    var crc = function (u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    var enc = new TextEncoder(), parts = [], cen = [], off = 0;
+    files.forEach(function (f) { var nm = enc.encode(f.name), d = f.data, c = crc(d), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nm.length, true);
+      parts.push(new Uint8Array(h.buffer), nm, d);
+      var e = new DataView(new ArrayBuffer(46)); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint32(16, c, true); e.setUint32(20, d.length, true); e.setUint32(24, d.length, true); e.setUint16(28, nm.length, true); e.setUint32(42, off, true);
+      cen.push(new Uint8Array(e.buffer), nm); off += 30 + nm.length + d.length; });
+    var cl = 0; cen.forEach(function (x) { cl += x.length; }); var z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, cl, true); z.setUint32(16, off, true);
+    return new Blob(parts.concat(cen, [new Uint8Array(z.buffer)]));
+  }
   function renderDlg(ed, C) {
     var v = C.v3, sizes = [["1280x720", "1280 × 720 (HD)"], ["1920x1080", "1920 × 1080 (Full HD)"], ["2560x1440", "2560 × 1440"], ["3840x2160", "3840 × 2160 (4K)"], ["2480x1754", "A4 landscape 300 dpi (2480 × 1754)"], ["view", "Same as the 3D view"]],
       st = C.rnd || { size: "1920x1080", soft: true, edges: false, mode: "pt", spp: "256" }, img = null, busy = null;
@@ -439,13 +452,36 @@
       "<label class='cad-f' style='grid-template-columns:auto 1fr'><span>Quality</span><select class='in small' id='rnd-mode'>" + opt([["pt", "Path traced (V-Ray-like, slow)"], ["fast", "Photo (fast)"]], st.mode) + "</select></label>" +
       "<label class='cad-f' style='grid-template-columns:auto 1fr'><span>Passes</span><select class='in small' id='rnd-spp'>" + opt([["64", "64 (draft)"], ["128", "128"], ["256", "256 (good)"], ["512", "512 (best)"], ["1024", "1024 (print)"]], st.spp) + "</select></label>" +
       "<label class='small'><input type='checkbox' id='rnd-soft'" + (st.soft ? " checked" : "") + "> Soft shadows</label><label class='small'><input type='checkbox' id='rnd-edges'" + (st.edges ? " checked" : "") + "> Edge lines</label><label class='small' title='Real corners are slightly rounded (about 15 mm) and catch the light'><input type='checkbox' id='rnd-bevel'" + (st.bevel !== false ? " checked" : "") + "> Rounded edges</label>" +
-      (busy ? "<button type='button' class='btn sec sm' data-rnd='stop'>Stop</button>" : "<button type='button' class='btn pri sm' data-rnd='go'>Render</button>") + "</div>" +
+      "<label class='cad-f' style='grid-template-columns:auto 1fr' title='Path traced only: like a real camera lens, things nearer or farther than the middle of the picture go softly out of focus'><span>Camera blur</span><select class='in small' id='rnd-dof'>" + opt([["0", "Off"], ["0.004", "Light"], ["0.012", "Strong"]], st.dof || "0") + "</select></label>" +
+      (busy ? "<button type='button' class='btn sec sm' data-rnd='stop'>Stop</button>" : "<button type='button' class='btn pri sm' data-rnd='go'>Render</button>" + ((bim(ed).scenes || []).length ? "<button type='button' class='btn sec sm' data-rnd='all' title='Render every saved scene one after another (Path traced) and download them together as one ZIP file'>Render all " + (bim(ed).scenes || []).length + " scenes</button>" : "")) + "</div>" +
       "<div class='muted small' id='rnd-prog'>" + (busy ? "Rendering…" : "") + "</div>" +
       (img ? "<img class='rnd-prev' alt='Rendered image' src='" + img.url + "'><div class='row' style='gap:8px;justify-content:center'><span class='muted small'>" + img.w + " × " + img.h + " px" + (img.spp ? ", " + img.spp + " passes" : img.ss > 1 ? ", " + img.ss + "× supersampled" : "") + "</span>" + (busy ? "" : "<button type='button' class='btn sec sm' data-rnd='dl'>Download PNG</button>") + "</div>" : "") +
       "<div class='row' style='justify-content:flex-end;margin-top:6px'><button type='button' class='btn ghost sm' data-dlg='close'>Close</button></div>"; }
+    /* every saved scene, path traced, one after another; all the pictures come down as one ZIP */
+    function renderAll() {
+      st = { size: dlg.querySelector("#rnd-size").value, mode: "pt", spp: dlg.querySelector("#rnd-spp").value, soft: true, edges: false, bevel: dlg.querySelector("#rnd-bevel").checked, dof: dlg.querySelector("#rnd-dof").value }; C.rnd = st;
+      v._ptBevel = st.bevel ? 0.015 : 0; v._ptAper = +st.dof || 0;
+      var wh = st.size === "view" ? [Math.round(v.W * 2), Math.round(v.H * 2)] : st.size.split("x").map(Number), list = (bim(ed).scenes || []).slice(), files = [], g0 = v.getView(), n0 = v.night, sl0 = C.sunLive, t0 = performance.now();
+      busy = { stop: false }; var run = busy; dlg.querySelector(".cad-dlgbox").innerHTML = body();
+      var one = function (i) {
+        if (i >= list.length || run.stop) { v.setView(g0); v.night = n0; C.sunLive = sl0; applySun(ed, C); v.dirty = true; busy = null; dlg.querySelector(".cad-dlgbox").innerHTML = body();
+          if (files.length) { CAD.ui.dl(new Blob([zipStore(files)], { type: "application/zip" }), CAD.ui.fname(ed.doc.d.name) + "_renders.zip"); U.toast(files.length + " scene" + (files.length > 1 ? "s" : "") + " rendered in " + Math.round((performance.now() - t0) / 1000) + " s"); }
+          return; }
+        var sc = list[i]; v.setView(sc.view); if (sc.night != null) v.night = !!sc.night;
+        C.sunLive = sc.sun ? { mode: sc.sun.mode, date: sc.sun.date, t: sc.sun.t, az: sc.sun.az, el: sc.sun.el } : sl0; applySun(ed, C);
+        v.renderPT(wh[0], wh[1], { spp: +st.spp, onProgress: function (k, n, cv) {
+          var pr = dlg.querySelector("#rnd-prog"); if (pr) pr.textContent = "Scene " + (i + 1) + " of " + list.length + " (" + sc.name + ") · pass " + k + " of " + n;
+          var im = dlg.querySelector(".rnd-prev"); if (!im) { im = document.createElement("img"); im.className = "rnd-prev"; im.alt = "Rendering"; var pp = dlg.querySelector("#rnd-prog"); if (pp) pp.after(im); } im.src = cv.toDataURL("image/jpeg", 0.85);
+          return !run.stop; } })
+          .then(function (r) { img = r; r.canvas.toBlob(function (bl) { bl.arrayBuffer().then(function (ab) { files.push({ name: String(i + 1).padStart(2, "0") + "_" + CAD.ui.fname(sc.name || "scene") + ".png", data: new Uint8Array(ab) }); one(i + 1); }); }, "image/png"); })
+          .catch(function (er) { console.error(er); U.toast("Scene " + sc.name + ": " + er.message); one(i + 1); });
+      };
+      one(0);
+    }
     var dlg = CAD.ui.dialog(body(), function (b) {
       if (b.dataset.rnd === "stop" && busy) { busy.stop = true; return; }
-      if (b.dataset.rnd === "go" && !busy) { st = { size: dlg.querySelector("#rnd-size").value, mode: dlg.querySelector("#rnd-mode").value, spp: dlg.querySelector("#rnd-spp").value, soft: dlg.querySelector("#rnd-soft").checked, edges: dlg.querySelector("#rnd-edges").checked, bevel: dlg.querySelector("#rnd-bevel").checked }; C.rnd = st; v._ptBevel = st.bevel ? 0.015 : 0;
+      if (b.dataset.rnd === "all" && !busy) { renderAll(); return; }
+      if (b.dataset.rnd === "go" && !busy) { st = { size: dlg.querySelector("#rnd-size").value, mode: dlg.querySelector("#rnd-mode").value, spp: dlg.querySelector("#rnd-spp").value, soft: dlg.querySelector("#rnd-soft").checked, edges: dlg.querySelector("#rnd-edges").checked, bevel: dlg.querySelector("#rnd-bevel").checked, dof: dlg.querySelector("#rnd-dof").value }; C.rnd = st; v._ptBevel = st.bevel ? 0.015 : 0; v._ptAper = +st.dof || 0;
         var wh = st.size === "view" ? [Math.round(v.W * 2), Math.round(v.H * 2)] : st.size.split("x").map(Number);
         if (st.mode === "pt") {
           busy = { stop: false }; var run = busy, t0 = performance.now(); dlg.querySelector(".cad-dlgbox").innerHTML = body();

@@ -1155,7 +1155,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uNode, uTri; uniform highp sampler2DArray uMA;
 uniform mat4 uInvVP; uniform vec3 uEye, uSun, uSunCol, uSky, uHor, uGnd; uniform vec2 uRes; uniform int uFrame, uBounce; uniform float uExpo, uSunR;
 uniform float uEnvOn, uEnvRot, uEnvK; uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];
-uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel;   /* light fittings: position + strength, colour */
+uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel, uAper;   /* light fittings: position + strength, colour */
 out vec4 fragColor;
 uint sd;
 float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
@@ -1198,6 +1198,10 @@ vec3 bevelN(vec3 P, vec3 N, float R){
 void main(){
   sd=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u+1u; rnd(); rnd();
   vec2 ndc=((gl_FragCoord.xy+vec2(rnd(),rnd()))/uRes)*2.0-1.0; vec4 pf=uInvVP*vec4(ndc,1.0,1.0); vec3 ro=uEye, rd=normalize(pf.xyz/pf.w-uEye);
+  if(uAper>0.0){   /* depth of field, like a real camera lens: focus on whatever is in the middle of the picture */
+    vec4 pc=uInvVP*vec4(0.0,0.0,1.0,1.0), px=uInvVP*vec4(1.0,0.0,1.0,1.0); vec3 F=normalize(pc.xyz/pc.w-uEye), Rr=normalize(px.xyz/px.w-uEye-F*dot(px.xyz/px.w-uEye,F)), Uu=cross(Rr,F);
+    int hf; float tf=trace(uEye,F,false,hf); if(hf<0) tf=200.0; vec3 fp=uEye+rd*(tf/max(dot(rd,F),0.2));
+    float la=rnd()*6.2831853, lr=sqrt(rnd())*uAper; ro=uEye+Rr*cos(la)*lr+Uu*sin(la)*lr; rd=normalize(fp-ro); }
   vec3 L=vec3(0.0), T=vec3(1.0); vec3 sunC=toLin(uSunCol)*3.0; int b=0;
   for(int step=0; step<10; step++){
     int h; float t=trace(ro,rd,false,h);
@@ -1292,6 +1296,15 @@ P.ptDenoise=function(ctx,w,h,spp){
     o[c]=sr/sw; o[c+1]=sg/sw; o[c+2]=sb/sw; o[c+3]=255; }
   im.data.set(o); ctx.putImageData(im,0,0);
 };
+/* night: soft glow round lamps and lit windows, as a camera lens shows it */
+P.ptGlare=function(ctx,w,h){
+  if(!('filter' in ctx)) return;
+  const im=ctx.getImageData(0,0,w,h), a=im.data, b=new ImageData(w,h), d=b.data; let any=0;
+  for(let i=0;i<a.length;i+=4){ const l=0.2126*a[i]+0.7152*a[i+1]+0.0722*a[i+2]; if(l>225){ const k=(l-225)/30; d[i]=a[i]*k; d[i+1]=a[i+1]*k; d[i+2]=a[i+2]*k; d[i+3]=255; any++; } }
+  if(!any) return; const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').putImageData(b,0,0);
+  ctx.save(); ctx.globalCompositeOperation='lighter'; const r=Math.max(2,Math.round(Math.min(w,h)/90));
+  ctx.filter='blur('+r+'px)'; ctx.globalAlpha=0.55; ctx.drawImage(c,0,0); ctx.filter='blur('+(r*4)+'px)'; ctx.globalAlpha=0.35; ctx.drawImage(c,0,0); ctx.restore();
+};
 /* one path-traced pass into the current framebuffer (w × h) */
 P.prototype._ptPass=function(w,h,frame,bounces){
   const gl=this.gl, pt=this._ptBuild(); if(!this.ptp){ this.ptp=this.prog(gl,PTVS,PTFS); this.ptp.u2={}; }
@@ -1303,7 +1316,7 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1); gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
   gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
-  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
+  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uAper'),this._ptAper||0); gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
   gl.uniform1f(U('uExpo'),(this._ptExpo||1)*(this.expo||1)*(this.walk?1.3:0.85));
   { const L=(this.lightsOn===false?[]:(this.lights||[])), e=m.eye, near=L.map(function(l){ return {l:l,d:(l[0]-e[0])*(l[0]-e[0])+(l[1]-e[1])*(l[1]-e[1])+(l[2]-e[2])*(l[2]-e[2])}; }).sort(function(a,b){ return a.d-b.d; }).slice(0,16);
     const lp=new Float32Array(64), lc=new Float32Array(48); near.forEach(function(x,i){ lp[i*4]=x.l[0]; lp[i*4+1]=x.l[1]; lp[i*4+2]=x.l[2]; lp[i*4+3]=(x.l[3]==null?1:x.l[3])*(self0n?1.0:0.6); const c=x.l[4]||[1,0.9,0.72]; lc[i*3]=c[0]; lc[i*3+1]=c[1]; lc[i*3+2]=c[2]; });
@@ -1338,7 +1351,7 @@ P.prototype.renderPT=function(w,h,o){
         self.cv.width=origW; self.cv.height=origH; self.dirty=true; }
       catch(e){ self.cv.width=origW; self.cv.height=origH; return rej(e); }
       if(o.onProgress && (k%8===0||k>=spp)){ show(); if(o.onProgress(k,spp,oc)===false) stop=true; }
-      if(k>=spp||stop){ show(); if(o.denoise!==false) P.ptDenoise(ctx,w,h,k); return res({url:oc.toDataURL('image/png'),w:w,h:h,canvas:oc,spp:k}); }
+      if(k>=spp||stop){ show(); if(o.denoise!==false) P.ptDenoise(ctx,w,h,k); if(self.night && o.glare!==false) P.ptGlare(ctx,w,h); return res({url:oc.toDataURL('image/png'),w:w,h:h,canvas:oc,spp:k}); }
       setTimeout(step,0);
     };
     step();

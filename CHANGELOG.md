@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z165
+- Path tracer: depth of field (uAper lens radius; auto focus by tracing the centre ray; thin-lens sampling). Render dialog: Camera blur Off / Light (4 mm) / Strong (12 mm).
+- Night path-traced renders: P.ptGlare — bright parts blurred twice and added (lens glow round lamps); skipped where canvas filter is unsupported.
+- Render dialog: Render all N scenes — each saved scene (view, night, sun via a temporary C.sunLive, drawing not changed) path traced in turn; PNGs packed into one stored ZIP (zipStore) and downloaded; view and sun restored afterwards.
+
 ## 2026.11.21-z164
 - Rounded edges: path tracer bevel the V-Ray / Cycles way (bevelN: 2 short probe rays per first hit along the normal and both tangents within 15 mm, inside / outside corners told apart, normals blended; shadow and bounce offsets keep the true face normal). Still Photo render: composite edgeK reads the bend of 1/depth in 4 directions (outside corners brighter, inside darker, silhouettes skipped, fades with distance). Render dialog: Rounded edges (default on).
 - Path tracer uses photo normal maps (relief) of photo materials.
