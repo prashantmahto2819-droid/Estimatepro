@@ -217,7 +217,8 @@
   async function smoothExport(ed, C) {
     var v = C.v3; if (!v) return;
     if (!window.VideoEncoder || !window.VideoFrame) { U.toast("This browser cannot make the smooth export. Use Chrome or Edge (new version), or Live recording."); return; }
-    if (!ed.doc.d.ents.some(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH"; })) { var ar = B.applyAutoCamPath ? B.applyAutoCamPath(ed) : { err: "No route" }; if (ar.err) { U.toast(ar.err); return; } }
+    var hasPath = ed.doc.d.ents.some(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH"; }), hasRooms = ed.doc.d.ents.some(function (x) { return x.t === "room"; });
+    if (!hasPath && hasRooms) { var ar = B.applyAutoCamPath ? B.applyAutoCamPath(ed) : { err: "No route" }; if (ar.err && (bim(ed).scenes || []).length < 2) { U.toast(ar.err); return; } }   /* a site with no rooms: the video flies through its saved scenes (or once round the model) */
     var q = bim(ed).camExpQ || "fhd", W = q === "hd" ? 1280 : 1920, H = q === "hd" ? 720 : 1080, NS = q === "best" ? 6 : q === "fhd" ? 2 : 1, fps = 30;
     /* the graphics card's encoder first; if it gives up part-way (it does on some computers), the browser's own encoder takes over from the start */
     var pickCfg = async function (soft) { var codecs = soft ? (W > 1280 ? ["avc1.42e028", "avc1.42002a", "avc1.4d0028"] : ["avc1.42e01f", "avc1.42001f", "avc1.4d001f"]) : (W > 1280 ? ["avc1.640028", "avc1.4d0028", "avc1.42e028"] : ["avc1.64001f", "avc1.4d001f", "avc1.42e01f"]);
@@ -241,7 +242,7 @@
       enc = new VideoEncoder({ output: function (ch, meta) { var buf = new Uint8Array(ch.byteLength); ch.copyTo(buf); mux.addVideo(buf, ch.type === "key", meta && meta.decoderConfig && meta.decoderConfig.description); }, error: function (e) { vErr = e; } });
       enc.configure(vcfg);
       for (k = 0; k < N && !stop.s && !vErr; k++) {
-        run.apply(Math.min(run.Ttot, k / fps), 1 / fps);
+        run.apply(Math.min(run.Ttot, k / fps), 1 / fps); v._playFix = v._playT = k / fps;
         var r = v.renderImage(W, H, { samples: NS, ss: 1, noUrl: true, video: true, soft: q === "best", bevel: q === "best" });
         var fr = new VideoFrame(r.canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) }); try { if (enc.state === "configured") enc.encode(fr, { keyFrame: k % (fps * 2) === 0 }); else vErr = vErr || new Error("encoder closed"); } catch (eE) { vErr = vErr || eE; } fr.close(); if (vErr) break;
         while (enc.state === "configured" && enc.encodeQueueSize > 3) await new Promise(function (res) { B.View3D.soon(res); });
@@ -266,7 +267,7 @@
       msg("Saving the video…"); var blob = mux.finish(), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((ed.doc.d.name || "model").replace(/[^\w\- ]+/g, "") || "model") + "-walkthrough.mp4"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
       U.toast("Video saved: " + Math.round(made / fps) + " s, " + (blob.size / 1e6).toFixed(0) + " MB, made in " + Math.round((performance.now() - t0) / 60000) + " min" + (audio && !acfg ? " (this browser could not add the music)" : "")); CAD.ui.closeDialog();
     } catch (er) { console.error(er); msg("Couldn't make the video: " + (er && er.message)); U.toast("Couldn't make the video: " + (er && er.message)); }
-    finally { if (run.finish) run.finish(); v.dirty = true; }
+    finally { v._playFix = null; if (run.finish) run.finish(); v.dirty = true; }
   }
   function v3mode(ed, C, m) {
     var v = C.v3, root = C.root.querySelector(".cad-3d"), msg = root.querySelector(".v3-msg"), pad = root.querySelector(".v3-pad"), ov = root.querySelector(".v3-ov");
@@ -338,13 +339,18 @@
       var per = Math.max(1500, (+(bim(ed).sceneSec) || 3.5) * 1000), T0 = performance.now(), run = C.v3tour = {}; btn("tour", true); v.spin = false;
       say(sc.length >= 2 ? "Tour through " + sc.length + " saved scenes. Press Tour again to stop." : "Tour: once round the model. Save views in 🎬 Scenes to make your own route.");
       var ease = function (x) { return x * x * (3 - 2 * x); }, lerp = function (a, b2, k) { return a + (b2 - a) * k; }, ang = function (a, b2, k) { var dd = b2 - a; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI; return a + dd * k; };
+      /* one moment of the fly-through (tS seconds from its start) — the live tour and the Smooth export both use it */
+      run.Ttot = (keys.length - 1) * per / 1000;
+      run.apply = function (tS) { var e = Math.max(0, tS * 1000 / per), i = Math.floor(e); if (i >= keys.length - 1) { v.setView(keys[keys.length - 1]); return; }
+        var k = sc.length >= 2 ? ease(e - i) : e - i, A0 = keys[i], B0 = keys[i + 1];
+        v.setView({ t: [lerp(A0.t[0], B0.t[0], k), lerp(A0.t[1], B0.t[1], k), lerp(A0.t[2], B0.t[2], k)], yaw: ang(A0.yaw, B0.yaw, k), pitch: lerp(A0.pitch, B0.pitch, k), dist: lerp(A0.dist, B0.dist, k) }); };
+      run.finish = function () { C.v3tour = null; btn("tour", false); };
+      if (C.v3manualTour) { C.v3manualTour = false; return; }
       (function step() {
         if (C.v3tour !== run || !C.v3 || C.v3.dead) return;
-        var e = (performance.now() - T0) / per, i = Math.floor(e);
-        if (i >= keys.length - 1) { v.setView(keys[keys.length - 1]); C.v3tour = null; btn("tour", false); say("Tour finished."); recEnd(ed, C); return; }
-        var k = sc.length >= 2 ? ease(e - i) : e - i, A0 = keys[i], B0 = keys[i + 1];
-        v.setView({ t: [lerp(A0.t[0], B0.t[0], k), lerp(A0.t[1], B0.t[1], k), lerp(A0.t[2], B0.t[2], k)], yaw: ang(A0.yaw, B0.yaw, k), pitch: lerp(A0.pitch, B0.pitch, k), dist: lerp(A0.dist, B0.dist, k) });
-        requestAnimationFrame(step);
+        var tS = (performance.now() - T0) / 1000;
+        if (tS >= run.Ttot) { v.setView(keys[keys.length - 1]); run.finish(); say("Tour finished."); recEnd(ed, C); return; }
+        run.apply(tS); requestAnimationFrame(step);
       })();
       return;
     }
@@ -686,7 +692,7 @@
         C.v3.hdri = nx; setBim(ed, function (bb) { bb.hdri = nx; }, "Sky photograph"); t.textContent = "🌤 Sky: " + (nx ? HL[ix + 1][1] : "Off"); C.v3.dirty = true; U.toast(nx ? "Sky photograph: " + HL[ix + 1][1] + " (loading…)" : "Sky photograph off"); return; }
       if (ds.v3t && C.v3) { if (ds.v3t === "ortho") C.v3.cam.ortho = !C.v3.cam.ortho; else C.v3[ds.v3t] = !C.v3[ds.v3t]; if (ds.v3t === "photo") { B.PH.on = !!C.v3.photo; build3d(ed, C); } t.setAttribute("aria-pressed", String(ds.v3t === "ortho" ? C.v3.cam.ortho : C.v3[ds.v3t])); C.v3.dirty = true; return; }
       if (ds.v3wsugx) { var mg = C.root.querySelector(".v3-msg"); if (mg) { mg.hidden = true; mg.innerHTML = ""; } return; }
-      if (ds.v3wauto && C.v3) { var mg2 = C.root.querySelector(".v3-msg"); if (mg2 && mg2.querySelector("[data-v3wauto]")) { mg2.hidden = true; mg2.innerHTML = ""; } C.v3pop = "walk"; var ar = B.applyAutoCamPath ? B.applyAutoCamPath(ed) : { err: "Not available" }; if (ar.err) U.toast(ar.err); else U.toast("Route made: " + ar.rooms + " of " + ar.total + " rooms, " + (ar.len / 1000).toFixed(0) + " m" + (ar.levels > 1 ? ", " + ar.levels + " floors" : "") + ". Press ▶ Play walkthrough."); showPop(ed, C); return; }
+      if (ds.v3wauto && C.v3) { var mg2 = C.root.querySelector(".v3-msg"); if (mg2 && mg2.querySelector("[data-v3wauto]")) { mg2.hidden = true; mg2.innerHTML = ""; } C.v3pop = "walk"; var ar = B.applyAutoCamPath ? B.applyAutoCamPath(ed) : { err: "Not available" }; if (ar.err) U.toast(ed.doc.d.ents.some(function (x) { return x.t === "room"; }) ? ar.err : "This drawing has no rooms (a site model) — Play, Record and Smooth export fly through its saved 🎬 Scenes instead."); else U.toast("Route made: " + ar.rooms + " of " + ar.total + " rooms, " + (ar.len / 1000).toFixed(0) + " m" + (ar.levels > 1 ? ", " + ar.levels + " floors" : "") + ". Press ▶ Play walkthrough."); showPop(ed, C); return; }
       if (ds.v3wdraw) { C.v3pop = null; showPop(ed, C); ed.run("CAMPATH"); return; }
       if (ds.v3wspd || ds.v3wfov) { var kW = ds.v3wspd ? "camSpeed" : "camFov", vW = +(ds.v3wspd || ds.v3wfov); setBim(ed, function (x) { x[kW] = vW; }, "Walkthrough"); showPop(ed, C); return; }
       if (ds.v3wturn != null) { var tw = +ds.v3wturn; setBim(ed, function (x) { if (tw > 0) { x.camRooms = true; x.camTurn = tw; } else x.camRooms = false; }, "Walkthrough"); showPop(ed, C); return; }

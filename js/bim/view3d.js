@@ -824,7 +824,7 @@ P.prototype.loop=function(){
   this._raf=requestAnimationFrame(()=>this.loop());
   if(this.spin&&!this.walk){ const now=performance.now(); this.yaw+=((now-(this._spinT||now))/1000)*0.25; this._spinT=now; this.dirty=true; } else this._spinT=0;
   if(this.walk&&this._keys&&this._keys.size) this._walkKeys();
-  if(this.play){ this._playT=performance.now()/1000; this.dirty=true; }
+  if(this.play){ this._playT=this._playFix!=null?this._playFix:performance.now()/1000; this.dirty=true; }
   if(!this.dirty) return;
   this.dirty=false;
   this.render(false);

@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z176
+- Scenes tour exposes run.apply / Ttot / finish (as the camera-path tour does); smoothExport uses it when the drawing has no rooms / camera path. view3d _playFix: a fixed clock for moving vehicles during frame-by-frame export. Friendlier message for drawings without rooms.
+
 ## 2026.11.21-z175
 - View3D.soon (MessageChannel) replaces setTimeout(…, 0) in renderPT and smoothExport: hidden tabs throttle timers, port messages are not throttled.
 
