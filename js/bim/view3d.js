@@ -150,7 +150,12 @@ vec3 toLinear(vec3 c){return pow(c,vec3(2.2));}
 uniform float uPhoto, uExpo;
 uniform highp sampler2DArray uMA;   /* one picture stack: layers 0–7 sky-occlusion depth (packed), 8–19 photo colour, 20–31 photo bump (normal) */
 uniform mat4 uSOm[8]; uniform vec3 uSOd[8]; uniform float uSOb; uniform int uSOn;
-uniform float uPS[12], uPK[12]; uniform vec3 uPAv[12];   /* photo materials: metres per picture, average colour of the picture */
+uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];   /* photo materials: metres per picture, strength, tile joints, average colour */
+uniform float uEnvOn, uEnvRot, uEnvK; uniform vec3 uSH[9];   /* sky photograph (HDRI): on, turn, strength, light from every direction (SH) */
+vec3 envLvl(vec3 R,int L){ float u=fract(atan(R.x,R.y)/6.2831853+uEnvRot); float v=clamp(asin(clamp(R.z,-1.0,1.0))/3.14159265+0.5,0.006,0.994);
+  vec4 c=textureLod(uMA,vec3(u,float(L-(L/2)*2)*0.5+v*0.5,float(40+L/2)),0.0); return c.rgb*c.a*8.0; }
+vec3 envHDR(vec3 R,float rough){ float l=clamp(rough*3.2,0.0,3.0); int a=int(floor(l)); int b=min(a+1,3); return mix(envLvl(R,a),envLvl(R,b),l-float(a))*uEnvK; }
+vec3 shIrr(vec3 n){ return max(vec3(0.0), uSH[0]*0.886227+(uSH[1]*n.y+uSH[2]*n.z+uSH[3]*n.x)*1.023328+uSH[4]*(0.858086*n.x*n.y)+uSH[5]*(0.858086*n.y*n.z)+uSH[6]*(0.247708*(3.0*n.z*n.z-1.0))+uSH[7]*(0.858086*n.x*n.z)+uSH[8]*(0.429043*(n.x*n.x-n.y*n.y))); }
 float soD(int k, ivec2 p){ vec4 v=texelFetch(uMA,ivec3(clamp(p,ivec2(0),ivec2(511)),k),0); return dot(v.rgb,vec3(1.0,1.0/255.0,1.0/65025.0)); }
 /* how much of the sky dome a point sees: 8 depth pictures of the model taken from the zenith and from seven low directions
    round it (made once per model) — under a slab or deep in a room it is small, outdoors it is near 1 */
@@ -183,11 +188,12 @@ vec3 photoShade(vec3 c, vec3 N, float sh, vec3 pl, float gloss, int pi){
   vec3 col=(kd*alb+spec)*sunC*NL*sh;
   /* sky light (dimmed where the sky is hidden) and a warm bounce from walls and floors indoors */
   vec3 skyD=mix(toLinear(uGnd)*0.9,toLinear(uSky)*1.15,N.z*0.5+0.5);
+  if(uEnvOn>0.5) skyD=shIrr(N)*(1.0/3.14159);
   vec3 amb=skyD*(0.06+0.94*sv)*1.05 + vec3(0.66,0.6,0.52)*(1.0-sv)*0.34 + toLinear(uGnd)*0.12*sv;
   col+=kd*alb*amb;
   /* reflection of the sky, by angle and roughness */
   vec3 Fr=F0+(max(vec3(1.0-rough),F0)-F0)*pow(1.0-NV,5.0);
-  col+=envCol(reflect(-V,N))*Fr*(1.0-rough*0.75)*(0.25+0.75*sv);
+  vec3 Rr=reflect(-V,N); col+=(uEnvOn>0.5?envHDR(Rr,rough):envCol(Rr))*Fr*(1.0-rough*0.75)*(0.25+0.75*sv);
   /* light fittings and the walker's lamp, already summed */
   col+=alb*toLinear(max(pl,vec3(0.0)))*1.15;
   col=acesF(col*uExpo);
@@ -272,12 +278,14 @@ void main(){
     if(N.z>0.5) N=normalize(N+vec3((w1-0.5)*0.22,(w2-0.5)*0.22,0.0));
   }
 
-  if(pi>=40 && pi<52){   /* photo material: real picture (CC0, Poly Haven) tinted to the chosen colour, with its bump */
-    int k=pi-40; vec2 tuv=uv*max(sz,0.01)/max(uPS[k],0.1); vec3 t=texture(uMA,vec3(tuv,float(8+k))).rgb;
+  if(pi>=40 && pi<56){   /* photo material: real picture (CC0, Poly Haven) tinted to the chosen colour, with its bump and roughness */
+    int k=pi-40; vec2 tuv=uv*max(sz,0.01)/max(uPS[k],0.1); vec4 ta=texture(uMA,vec3(tuv,float(8+k))); vec3 t=ta.rgb;
+    gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
     col=clamp(col*mix(vec3(1.0),t/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0);   /* uPK: how strongly the picture shows (paint only faintly) */
-    vec3 nm=texture(uMA,vec3(tuv,float(20+k))).xyz*2.0-1.0; vec3 Ta,Ba;
+    vec3 nm=texture(uMA,vec3(tuv,float(24+k))).xyz*2.0-1.0; vec3 Ta,Ba;
     if(abs(N.z)>0.7){ Ta=vec3(1,0,0); Ba=vec3(0,1,0); } else if(abs(N.x)>abs(N.y)){ Ta=vec3(0,1,0); Ba=vec3(0,0,1); } else { Ta=vec3(1,0,0); Ba=vec3(0,0,1); }
     N=normalize((Ta*nm.x+Ba*nm.y)*0.85*uPK[k]+N*max(nm.z,0.25));
+    if(uPJ[k]>0.5){ vec2 aa=fwidth(uv)*1.3; vec2 e=0.5-abs(fract(uv)-0.5); vec2 m=smoothstep(vec2(0.008)-aa,vec2(0.008)+aa,e); float far=clamp(max(aa.x,aa.y)*2.2,0.0,1.0); float g=mix(min(m.x,m.y),0.97,far); col=mix(col*0.6,col,g); }   /* tile joints at the tile size */
   }
   if(pi>=20 && pi<28){ vec3 tr=uTxR[min(pi-20,7)]; float tc=cos(tr.x), ts=sin(tr.x); vec2 tq=uv+tr.yz; uv=vec2(tq.x*tc-tq.y*ts,tq.x*ts+tq.y*tc); vec3 t; if(pi==20) t=texture(uTx0,uv).rgb; else if(pi==21) t=texture(uTx1,uv).rgb; else if(pi==22) t=texture(uTx2,uv).rgb; else if(pi==23) t=texture(uTx3,uv).rgb; else if(pi==24) t=texture(uTx4,uv).rgb; else if(pi==25) t=texture(uTx5,uv).rgb; else if(pi==26) t=texture(uTx6,uv).rgb; else t=texture(uTx7,uv).rgb; col=t; }
 
@@ -311,6 +319,7 @@ void main(){
   if(uStyle<0.5 && (pi==12 || pi==17 || gloss>0.25)){
     vec3 Vr=normalize(uEye-vP); float nv=max(dot(Vr,N),0.0); vec3 R=reflect(-Vr,N);
     vec3 env=R.z>0.0 ? mix(uHor,uSky,pow(clamp(R.z,0.0,1.0),0.45)) : mix(uHor,uGnd,clamp(-R.z*3.0,0.0,1.0))*0.8;
+    if(uEnvOn>0.5 && uPhoto>0.5){ vec3 eh=envHDR(R,0.05); env=pow(acesF(eh*uExpo),vec3(1.0/2.2)); }
     float fr=0.04+0.96*pow(1.0-nv,5.0);
     if(pi==17){ fr=0.12+0.88*pow(1.0-nv,3.0); if(uRf.x>0.5 && R.z>0.02){ vec4 h=ssr(vP,R); env=mix(env,h.rgb,h.a*0.85); } }   /* water mirrors what stands beside it */
     else if(uRf.x>1.5 && (pi==12 || gloss>0.45)){ vec4 h2=ssr(vP,R); env=mix(env,h2.rgb,h2.a*0.8); fr=max(fr,pi==12?0.10:0.06*gloss); }   /* ✨ Reflections: glass and polished floors mirror the scene too */
@@ -583,6 +592,7 @@ const P=B.View3D=function(canvas,opts){
   this.kern=1;
   this.ssao=false;    /* SSAO off for realtime */
   this.photo=true;    /* Photo look: physically based light, sky occlusion, filmic tone, photo materials */
+  this.hdri=(EP.bim&&EP.bim.HDRIS&&EP.bim.HDRIS[0][0])||null;   /* sky photograph used for light, reflections and background */
   this.linear=false;  /* linear workflow (for renderImage) */
 
   /* post-process FBO (lazy init) */
@@ -962,7 +972,7 @@ P.prototype.mats=function(){
   const asp=w/h||1;
   if(this.walk&&this.we){   /* first person: look from the eye along yaw / look-pitch */
     const d=this.walkDir(), nW=0.12, fW=Math.max(600,this.dist*100);
-    return{vp:mul(look(e,[e[0]+d[0],e[1]+d[1],e[2]+d[2]],[0,0,1]),persp(this.walkFovAt(asp),asp,nW,fW)),eye:e,near:nW,far:fW};
+    return{vp:mul(look(e,[e[0]+d[0],e[1]+d[1],e[2]+d[2]],[0,0,1]),this._jP(persp(this.walkFovAt(asp),asp,nW,fW))),eye:e,near:nW,far:fW};
   }
   const V=look(e,this.t,[0,0,1]);
   const n=this.dist*0.04, f=this.dist*100;   /* a nearer near plane wastes depth precision: thin layers (a shutter 18 mm in front of its carcass) then flicker on 16-bit depth buffers */
@@ -971,7 +981,7 @@ P.prototype.mats=function(){
     const s=this.dist*0.7;
     Pr=ortho(-s*asp,s*asp,-s,s,n,f);
   }else{
-    Pr=persp(this.fov,asp,n,f);
+    Pr=this._jP(persp(this.fov,asp,n,f));
   }
   return{vp:mul(V,Pr),eye:e,near:n,far:f};
 };
@@ -1005,9 +1015,11 @@ P.prototype.light=function(){
 
 /* sun direction unit vector */
 P.prototype.sunDir=function(){
-  const az=this.sunAz*Math.PI/180, el=this.sunEl*Math.PI/180;
+  const az=this.sunAz*Math.PI/180+(this._sunJ?this._sunJ[0]:0), el=this.sunEl*Math.PI/180+(this._sunJ?this._sunJ[1]:0);   /* _sunJ: the sun disc, sampled by Photo Render for soft shadows */
   return[Math.cos(el)*Math.sin(az), Math.cos(el)*Math.cos(az), Math.sin(el)];
 };
+/* sub-pixel shift of the projection (Photo Render takes many shifted frames and averages them: clean edges) */
+P.prototype._jP=function(Pm){ if(this._jit){ Pm[8]+=this._jit[0]; Pm[9]+=this._jit[1]; } return Pm; };
 
 /* the camera of a light fitting for its shadow picture: looks the way the fitting shines (down unless it has a direction) */
 function lampVP(q){ const d=q[5]&&q[5].length===3?q[5]:[0,0,-1], n=Math.hypot(d[0],d[1],d[2])||1, dn=[d[0]/n,d[1]/n,d[2]/n], up=Math.abs(dn[2])>0.9?[0,1,0]:[0,0,1];
@@ -1016,7 +1028,7 @@ function lampVP(q){ const d=q[5]&&q[5].length===3?q[5]:[0,0,-1], n=Math.hypot(d[
    Made once per model (setScene clears it) and used by the Photo lighting to dim the sky light under slabs and inside rooms. */
 P.prototype._ma=function(){   /* the picture stack (512 × 512 × 32, RGBA) */
   if(this.maTex) return this.maTex; const gl=this.gl, t=gl.createTexture();
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY,10,gl.RGBA8,512,512,32);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY,10,gl.RGBA8,512,512,42);   /* 0–7 sky occlusion, 8–23 photo colour + roughness, 24–39 photo bump, 40–41 sky photograph */
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
   const an=gl.getExtension('EXT_texture_filter_anisotropic'); if(an) gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -1046,16 +1058,75 @@ P.prototype._skyOcc=function(){
    put into the picture stack, and the model is built again so it uses them */
 P.prototype._photoLoad=function(){
   const B=EP.bim, PH=B&&B.PH; if(!PH) return; const self=this, gl=this.gl;
-  Object.keys(PH.want).forEach(function(key){ if(PH.ready[key]||PH.busy[key]||PH.fail[key]) return; const slot=PH.want[key]; PH.busy[key]=1; let n=0, avg=null;
-    const done=function(){ if(++n<2||self.dead) return; delete PH.busy[key]; if(!avg){ PH.fail[key]=1; return; } PH.ready[key]=1; PH.avg[slot]=avg; self.dirty=true; clearTimeout(self._phT); self._phT=setTimeout(function(){ if(self.onPhotoReady) self.onPhotoReady(); },250); };
-    ['diff','nor_gl'].forEach(function(map,mi){ const img=new Image(); img.crossOrigin='anonymous';
-      img.onload=function(){ try{ const cv=document.createElement('canvas'); cv.width=512; cv.height=512; const cx=cv.getContext('2d'); cx.drawImage(img,0,0,512,512);
-          if(mi===0){ const c1=document.createElement('canvas'); c1.width=c1.height=1; const x1=c1.getContext('2d'); x1.drawImage(cv,0,0,1,1); const p=x1.getImageData(0,0,1,1).data; avg=[p[0]/255,p[1]/255,p[2]/255]; }
-          const ma=self._ma(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,ma); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-          gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,(mi===0?8:20)+slot,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-          gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.bindTexture(gl.TEXTURE_2D_ARRAY,null); gl.activeTexture(gl.TEXTURE0); }catch(e){ if(mi===0) avg=null; } done(); };
-      img.onerror=function(){ if(mi===0) avg=null; done(); };
+  Object.keys(PH.want).forEach(function(key){ if(PH.ready[key]||PH.busy[key]||PH.fail[key]) return; const slot=PH.want[key]; PH.busy[key]=1;
+    const px={}, maps=['diff','nor_gl','rough']; let n=0;
+    const grab=function(img){ const cv=document.createElement('canvas'); cv.width=512; cv.height=512; const cx=cv.getContext('2d'); cx.drawImage(img,0,0,512,512); return cx.getImageData(0,0,512,512).data; };
+    const up=function(data,layer){ const flip=new Uint8Array(512*512*4); for(let y=0;y<512;y++) flip.set(data.subarray((511-y)*2048,(512-y)*2048),y*2048);
+      const ma=self._ma(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,ma); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,flip); };
+    const done=function(){ if(++n<3||self.dead) return; delete PH.busy[key]; if(!px.diff){ PH.fail[key]=1; return; }
+      try{ const d=px.diff, r=px.rough; let ar=0,ag=0,ab=0; for(let i=0;i<d.length;i+=4){ ar+=d[i]; ag+=d[i+1]; ab+=d[i+2]; d[i+3]=r?r[i]:128; } const np=d.length/4; PH.avg[slot]=[ar/np/255,ag/np/255,ab/np/255];
+        up(d,8+slot); if(px.nor_gl) up(px.nor_gl,24+slot); else { const f=new Uint8Array(512*512*4); for(let i=0;i<f.length;i+=4){ f[i]=128; f[i+1]=128; f[i+2]=255; f[i+3]=255; } up(f,24+slot); }
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.bindTexture(gl.TEXTURE_2D_ARRAY,null); gl.activeTexture(gl.TEXTURE0); PH.ready[key]=1; }catch(e){ PH.fail[key]=1; return; }
+      self.dirty=true; clearTimeout(self._phT); self._phT=setTimeout(function(){ if(self.onPhotoReady) self.onPhotoReady(); },250); };
+    maps.forEach(function(map){ const img=new Image(); img.crossOrigin='anonymous';
+      img.onload=function(){ try{ px[map]=grab(img); }catch(e){} done(); }; img.onerror=function(){ done(); };
       img.src=(B.PH.base||'/api/tex/')+PH.id[slot]+'/'+map; }); });
+};
+/* sky photograph (HDRI): read the Radiance .hdr, find its sun, turn it to the drawing's sun, work out the light from every direction
+   (9 SH numbers) and four blurred copies for reflections (sharp → dull), packed as RGBM into layers 40–41; the background sky shows it too */
+P.parseHDR=function(buf){
+  const b=new Uint8Array(buf); let p=0; const line=function(){ let s=''; while(p<b.length&&b[p]!==10) s+=String.fromCharCode(b[p++]); p++; return s; };
+  if(!/^#\?/.test(line())) throw new Error('not hdr'); let l; while((l=line())!=='') {} const dim=line().split(' '), H=+dim[1], W=+dim[3];
+  const out=new Float32Array(W*H*3), sc=new Uint8Array(W*4);
+  for(let y=0;y<H;y++){
+    if(b[p]===2&&b[p+1]===2&&((b[p+2]<<8)|b[p+3])===W){ p+=4; for(let c=0;c<4;c++){ let x=0; while(x<W){ let cnt=b[p++]; if(cnt>128){ cnt-=128; const v=b[p++]; while(cnt--) sc[(x++)*4+c]=v; } else { while(cnt--) sc[(x++)*4+c]=b[p++]; } } } }
+    else { for(let x=0;x<W;x++){ sc[x*4]=b[p++]; sc[x*4+1]=b[p++]; sc[x*4+2]=b[p++]; sc[x*4+3]=b[p++]; } }
+    for(let x=0;x<W;x++){ const e=sc[x*4+3], f=e?Math.pow(2,e-136):0, o=(y*W+x)*3; out[o]=sc[x*4]*f; out[o+1]=sc[x*4+1]*f; out[o+2]=sc[x*4+2]*f; } }
+  return {w:W,h:H,d:out};
+};
+P.prototype._envLoad=function(id){
+  const self=this; if(this._env&&this._env.id===id) return; this._env={id:id,ready:false};
+  const base=(EP.bim.PH&&EP.bim.PH.hdriBase)||'/api/hdri/';
+  fetch(base+id).then(function(r){ if(!r.ok) throw new Error('hdri '+r.status); return r.arrayBuffer(); }).then(function(buf){
+    if(self.dead||!self._env||self._env.id!==id) return; const E=P.parseHDR(buf); self._envBuild(E,id); }).catch(function(e){ if(self._env&&self._env.id===id) self._env.err=String(e); });
+};
+P.prototype._envBuild=function(E,id){
+  const gl=this.gl, W=E.w, H=E.h, D=E.d;
+  /* the sun: brightest pixel */
+  let bi=0,bv=0; for(let i=0;i<W*H;i++){ const v=D[i*3]+D[i*3+1]+D[i*3+2]; if(v>bv){ bv=v; bi=i; } }
+  const su=((bi%W)+0.5)/W;
+  /* 512 × 256 working copy, sun clipped (the drawing's own sun lights directly), rows from the zenith down */
+  const w=512, h=256, L0=new Float32Array(w*h*3); let skyL=0, skyN=0;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ let r=0,g=0,bb=0; for(let j=0;j<2;j++) for(let i=0;i<2;i++){ const o=(((y*2+j)*H/h/2|0)*W+((x*2+i)*W/w/2|0))*3; r+=D[o]; g+=D[o+1]; bb+=D[o+2]; } r/=4; g/=4; bb/=4;
+    const lum=0.2126*r+0.7152*g+0.0722*bb, cap=12; if(lum>cap){ const k=cap/lum; r*=k; g*=k; bb*=k; } const o=(y*w+x)*3; L0[o]=r; L0[o+1]=g; L0[o+2]=bb; if(y<h/2){ skyL+=Math.min(lum,cap); skyN++; } }
+  const norm=0.55/Math.max(0.02,skyL/Math.max(1,skyN));
+  /* blurred copies: horizontal blur wraps round, vertical clamps */
+  const blur=function(src,rad){ const t=new Float32Array(src.length), o2=new Float32Array(src.length);
+    for(let y=0;y<h;y++){ const cy=Math.max(0.15,Math.cos(((y+0.5)/h-0.5)*Math.PI)), rx=Math.min(w/2,Math.round(rad/cy)); for(let x=0;x<w;x++){ let r=0,g=0,bb=0; for(let k=-rx;k<=rx;k++){ const o=(y*w+((x+k+w)%w))*3; r+=src[o]; g+=src[o+1]; bb+=src[o+2]; } const n=2*rx+1, o=(y*w+x)*3; t[o]=r/n; t[o+1]=g/n; t[o+2]=bb/n; } }
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ let r=0,g=0,bb=0,n=0; for(let k=-rad;k<=rad;k++){ const yy=y+k; if(yy<0||yy>=h) continue; const o=(yy*w+x)*3; r+=t[o]; g+=t[o+1]; bb+=t[o+2]; n++; } const o=(y*w+x)*3; o2[o]=r/n; o2[o+1]=g/n; o2[o+2]=bb/n; }
+    return o2; };
+  const L1=blur(L0,3), L2=blur(L1,10), L3=blur(L2,28);
+  /* pack RGBM into layers 40 (sharp | a little blurred) and 41 (blurred | very blurred); row 0 of each half = horizon below, last = zenith */
+  const pack=function(A,Bm){ const o=new Uint8Array(512*512*4); [A,Bm].forEach(function(src,half){ for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const s=((h-1-y)*w+x)*3, d=((half*256+y)*512+x)*4;
+      const r=src[s],g=src[s+1],bb=src[s+2], m=Math.min(1,Math.max(Math.max(r,g),Math.max(bb,1e-4))/8), mq=Math.ceil(m*255)/255; o[d]=Math.min(255,Math.round(r/(mq*8)*255)); o[d+1]=Math.min(255,Math.round(g/(mq*8)*255)); o[d+2]=Math.min(255,Math.round(bb/(mq*8)*255)); o[d+3]=Math.round(mq*255); } }); return o; };
+  const ma=this._ma(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,ma);
+  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,40,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,pack(L0,L1)); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,41,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,pack(L2,L3));
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY,null); gl.activeTexture(gl.TEXTURE0);
+  /* background: the picture tone-mapped (sun clipped), shown by the sky pass as a panorama */
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d'), im=cx.createImageData(w,h);
+  for(let i=0;i<w*h;i++){ for(let c=0;c<3;c++){ const v=L0[i*3+c]*norm*1.1, a=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14); im.data[i*4+c]=Math.round(255*Math.pow(Math.min(1,Math.max(0,a)),1/2.2)); } im.data[i*4+3]=255; }
+  cx.putImageData(im,0,0);
+  this._env={id:id,ready:true,k:norm,L3:L3,su:su,w:w,h:h,bg:cv.toDataURL('image/jpeg',0.9)}; this._envAlign(this._env); this.dirty=true;
+};
+/* turn the sky photograph so its sun stands where the drawing's sun is, and work out the light from every direction (SH9) */
+P.prototype._envAlign=function(ev){
+  const sd=this.sunDir(), saz=Math.atan2(sd[0],sd[1])/(2*Math.PI), rot=ev.su-saz, w=ev.w, h=ev.h, L3=ev.L3, sh=new Float32Array(27);
+  for(let y=0;y<h;y++){ const el=(0.5-(y+0.5)/h)*Math.PI, ce=Math.cos(el), dO=(2*Math.PI/w)*(Math.PI/h)*ce, dz=Math.sin(el);
+    for(let x=0;x<w;x++){ const az=((x+0.5)/w-rot)*2*Math.PI, dx=ce*Math.sin(az), dy=ce*Math.cos(az), o=(y*w+x)*3;
+      const Y=[0.282095,0.488603*dy,0.488603*dz,0.488603*dx,1.092548*dx*dy,1.092548*dy*dz,0.315392*(3*dz*dz-1),1.092548*dx*dz,0.546274*(dx*dx-dy*dy)];
+      for(let k=0;k<9;k++){ const q=Y[k]*dO; sh[k*3]+=L3[o]*q; sh[k*3+1]+=L3[o+1]*q; sh[k*3+2]+=L3[o+2]*q; } } }
+  for(let k=0;k<27;k++) sh[k]*=ev.k;
+  ev.rot=rot; ev.sh=sh; ev.sunAz=saz;
 };
 /* orthographic light VP for shadow map */
 P.prototype.lightVP=function(){
@@ -1294,8 +1365,11 @@ P.prototype.render=function(pick){
     const PL=this._phLoc; gl.uniform1f(PL.p,ph?1:0); gl.uniform1f(PL.e,(this.expo||1)*(this.walk?1.3:0.85)*(this.night?1.4:1.0)); if(ph) gl.uniform1f(u.uHead,this.walk?(this.night?0.18:0.28):0.0);   /* Photo: a soft walker's lamp only, daylight and fittings do the rest */
     const so=ph?this._soCur:null; if(ph) this._photoLoad();
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(PL.s,1);
-    { const PH=EP.bim&&EP.bim.PH; if(!this._psLoc) this._psLoc={s:gl.getUniformLocation(this.mp,'uPS'),a:gl.getUniformLocation(this.mp,'uPAv'),k:gl.getUniformLocation(this.mp,'uPK')}; const ps=new Float32Array(12), pa=new Float32Array(36), pk=new Float32Array(12);
-      for(let k=0;k<12;k++){ ps[k]=PH&&PH.scale[k]||2; pk[k]=PH&&PH.str[k]!=null?PH.str[k]:1; const a=PH&&PH.avg[k]||[0.5,0.5,0.5]; pa[k*3]=a[0]; pa[k*3+1]=a[1]; pa[k*3+2]=a[2]; } gl.uniform1fv(this._psLoc.s,ps); gl.uniform3fv(this._psLoc.a,pa); gl.uniform1fv(this._psLoc.k,pk); }
+    { const PH=EP.bim&&EP.bim.PH; if(!this._psLoc) this._psLoc={s:gl.getUniformLocation(this.mp,'uPS'),a:gl.getUniformLocation(this.mp,'uPAv'),k:gl.getUniformLocation(this.mp,'uPK'),j:gl.getUniformLocation(this.mp,'uPJ')}; const ps=new Float32Array(16), pa=new Float32Array(48), pk=new Float32Array(16), pj=new Float32Array(16);
+      for(let k=0;k<16;k++){ ps[k]=PH&&PH.scale[k]||2; pk[k]=PH&&PH.str[k]!=null?PH.str[k]:1; pj[k]=PH&&PH.jn[k]?1:0; const a=PH&&PH.avg[k]||[0.5,0.5,0.5]; pa[k*3]=a[0]; pa[k*3+1]=a[1]; pa[k*3+2]=a[2]; } gl.uniform1fv(this._psLoc.s,ps); gl.uniform3fv(this._psLoc.a,pa); gl.uniform1fv(this._psLoc.k,pk); gl.uniform1fv(this._psLoc.j,pj); }
+    { if(!this._evLoc) this._evLoc={o:gl.getUniformLocation(this.mp,'uEnvOn'),r:gl.getUniformLocation(this.mp,'uEnvRot'),k:gl.getUniformLocation(this.mp,'uEnvK'),s:gl.getUniformLocation(this.mp,'uSH')};
+      const hd=ph && this.hdri && !this.night ? this.hdri : null; if(hd) this._envLoad(hd); const ev=hd&&this._env&&this._env.ready&&this._env.id===hd?this._env:null; if(ev){ const sdN=this.sunDir(), az=Math.atan2(sdN[0],sdN[1])/(2*Math.PI); if(Math.abs(az-ev.sunAz)>0.004) this._envAlign(ev); }
+      gl.uniform1f(this._evLoc.o,ev?1:0); if(ev){ gl.uniform1f(this._evLoc.r,ev.rot); gl.uniform1f(this._evLoc.k,ev.k); gl.uniform3fv(this._evLoc.s,ev.sh); } }
     if(so){ gl.uniformMatrix4fv(PL.m,false,so.m); gl.uniform3fv(PL.d,so.d); gl.uniform1f(PL.b,so.b); gl.uniform1i(PL.n,8); } else gl.uniform1i(PL.n,0); }
 
   /* own material pictures on units 2…6 */
@@ -1538,11 +1612,15 @@ P.prototype.renderImage=function(w,h,o){
   this.cv.width=iw; this.cv.height=ih;
 
   this.ensurePP(iw,ih);
-  this.render(false);
-
-  /* read pixels */
   const pixels=new Uint8Array(iw*ih*4);
-  gl.readPixels(0,0,iw,ih,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  const NS=phR?Math.max(1,Math.min(64,o.samples||24)):1;
+  if(NS<=1){ this.render(false); gl.readPixels(0,0,iw,ih,gl.RGBA,gl.UNSIGNED_BYTE,pixels); }
+  else {   /* Photo Render: many frames, each with the camera shifted inside the pixel and the sun moved across its disc, averaged —
+              soft shadows with a real penumbra, smooth edges, no flicker (progressive, like V-Ray's) */
+    const acc=new Float32Array(iw*ih*4), fr=new Uint8Array(iw*ih*4), hal=function(i,b){ let f=1,r=0; while(i>0){ f/=b; r+=f*(i%b); i=Math.floor(i/b); } return r; }, sunR=(o.sunSize||0.6)*Math.PI/180*2.2;
+    for(let k=0;k<NS;k++){ this._jit=[(hal(k+1,2)-0.5)*2/iw,(hal(k+1,3)-0.5)*2/ih]; const a=hal(k+1,5)*Math.PI*2, rr=Math.sqrt(hal(k+1,7))*sunR; this._sunJ=[Math.cos(a)*rr,Math.sin(a)*rr*0.6];
+      this.render(false); gl.readPixels(0,0,iw,ih,gl.RGBA,gl.UNSIGNED_BYTE,fr); for(let i=0;i<fr.length;i++) acc[i]+=fr[i]; if(o.onProgress) o.onProgress(k+1,NS); }
+    this._jit=null; this._sunJ=null; for(let i=0;i<acc.length;i++) pixels[i]=Math.round(acc[i]/NS); }
 
   /* downsample to output size */
   const oc=document.createElement('canvas');
@@ -1773,9 +1851,11 @@ P.prototype._skyU=function(m){
   let r=cross(f,[0,0,1]); if(Math.hypot(r[0],r[1],r[2])<1e-5) r=[Math.cos(this.yaw||0),Math.sin(this.yaw||0),0]; r=nrm(r); const up=nrm(cross(r,f)), tn=Math.tan(fov/2);
   gl.uniform3f(L.uCR,r[0]*tn*asp,r[1]*tn*asp,r[2]*tn*asp); gl.uniform3f(L.uCU,up[0]*tn,up[1]*tn,up[2]*tn); gl.uniform3f(L.uCF,f[0],f[1],f[2]);
   let kind=this.night?0:(this.skyKind|0), t=null;
-  if(kind===5){ t=this._skyTex(this.skySrc); if(!t.ready) kind=0; }
-  gl.uniform1i(L.uKind,kind); gl.uniform1i(L.uPic,7);   /* never unit 0: that may hold the post-process colour texture being drawn into */ gl.uniform1f(L.uLinS,this.linear?1:0); gl.uniform1f(L.uRot,this.skyRot||0); gl.uniform1f(L.uDrift,this.play?((performance.now()/1000)*0.012)%1000:0);
-  if(t){ const pano=this.skyPano||t.asp>=1.9; let n=2; while(n<8 && (6.2831853/n)/t.asp>1.25) n+=2; const span=(6.2831853/n)/t.asp;
+  const evS=(this.photo!==false&&this.style<0.5&&!this.linear&&this.hdri&&!this.night&&this._env&&this._env.ready&&this._env.id===this.hdri)?this._env:null;   /* the sky photograph is the background too */
+  if(evS){ t=this._skyTex(evS.bg); if(t.ready) kind=5; else t=null; }
+  else if(kind===5){ t=this._skyTex(this.skySrc); if(!t.ready) kind=0; }
+  gl.uniform1i(L.uKind,kind); gl.uniform1i(L.uPic,7);   /* never unit 0: that may hold the post-process colour texture being drawn into */ gl.uniform1f(L.uLinS,this.linear?1:0); gl.uniform1f(L.uRot,evS?evS.rot:(this.skyRot||0)); gl.uniform1f(L.uDrift,this.play?((performance.now()/1000)*0.012)%1000:0);
+  if(t){ const pano=evS?true:(this.skyPano||t.asp>=1.9); let n=2; while(n<8 && (6.2831853/n)/t.asp>1.25) n+=2; const span=(6.2831853/n)/t.asp;
     gl.uniform4f(L.uPicA,n,span,-span*this.skyHz,pano?1:0); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D,t.tex); gl.uniform1i(L.uPic,7); gl.activeTexture(gl.TEXTURE0); }
 };
 

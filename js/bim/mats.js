@@ -115,18 +115,26 @@
   /* a resolved look as a colour array the mesh builder understands: [r,g,b] with .p pattern, .s size, .g gloss, .a opacity */
   /* photo materials (Poly Haven, CC0): [picture id, metres one picture covers] by look and by pattern.
      The picture is tinted to the look's own colour, so a chosen paint or tile shade stays as it was. */
-  B.PHOTO = {
+  B.PHOTO = {   /* [picture id, metres one picture covers, strength (1 = full), tile joints drawn on top (1)] */
     pat: { 1: ["brick_wall_02", 1.3], 2: ["concrete_block_wall", 1.8], 3: ["large_sandstone_blocks", 2.2], 4: ["concrete_wall_004", 2.5, 0.7], 5: ["beige_wall_001", 2.5, 0.3], 7: ["teak_veneer", 1.2],
-           8: ["box_profile_metal_sheet", 2.0], 10: ["leafy_grass", 3.5], 13: ["marble_01", 1.6], 14: ["interlocking_concrete_pavers", 1.6], 15: ["dirt", 3.0] },
-    look: { asphalt: ["asphalt_02", 4.0], deco_asphalt: ["asphalt_02", 4.0], gravel: ["gravel", 2.0], haul_road: ["gravel_floor_02", 3.0], wood_dark: ["walnut_veneer", 1.2],
-            granite: ["granite_tile", 1.2], granite_black: ["granite_tile", 1.2], deco_lawn: ["leafy_grass", 3.5], grass: ["leafy_grass", 3.5], stone_cladding: ["large_sandstone_blocks", 2.2] }
+           8: ["box_profile_metal_sheet", 2.0], 9: ["clay_roof_tiles", 2.0], 10: ["leafy_grass", 3.5], 13: ["marble_01", 1.6], 14: ["interlocking_concrete_pavers", 1.6], 15: ["dirt", 3.0] },
+    look: { asphalt: ["asphalt_02", 4.0], deco_asphalt: ["asphalt_02", 4.0], gravel: ["gravel", 2.0], haul_road: ["gravel_floor_02", 3.0],
+            wood_dark: ["walnut_veneer", 1.2], veneer_walnut: ["walnut_veneer", 1.2], laminate_walnut: ["walnut_veneer", 1.2], wood_floor_walnut: ["walnut_veneer", 1.6],
+            veneer_oak: ["oak_veneer_01", 1.2], wood_floor_oak: ["oak_veneer_01", 1.6], tile_wood_plank: ["laminate_floor", 2.0], wood_light: ["fine_grained_wood", 1.2],
+            bark: ["bark_brown_02", 1.5], deco_trunk: ["bark_brown_02", 1.5], plaster: ["grey_plaster", 2.5, 0.8],
+            paint_texture: ["grey_plaster_02", 2.0, 0.6], paint_texture_grey: ["grey_plaster_02", 2.0, 0.6], paint_texture_rustic: ["grey_plaster_02", 1.5, 0.9], paint_micro_concrete: ["concrete_floor", 3.0, 0.5],
+            ips: ["concrete_floor", 3.0, 0.7], concrete_micro: ["concrete_floor", 3.0, 0.6], kota: ["grey_cartago_01", 1.5, 0.8, 1], tile_marble_look: ["marble_01", 2.4, 1, 1], marble_italian: ["marble_01", 1.6],
+            tile_terracotta: ["patterned_terracotta_tiling", 1.5], stone_cladding: ["large_sandstone_blocks", 2.2], tile_elevation_stone: ["large_sandstone_blocks", 1.6],
+            foliage: ["leafy_grass", 1.5], deco_leaf: ["leafy_grass", 1.5], deco_leaf_dark: ["leafy_grass", 1.5], deco_leaf_light: ["leafy_grass", 1.5], deco_lawn: ["leafy_grass", 3.5], grass: ["leafy_grass", 3.5] }
   };
-  B.PH = { on: true, slots: {}, id: [], scale: [], str: [], avg: [], n: 0, want: {}, ready: {}, busy: {}, fail: {} };
+  B.PH = { on: true, slots: {}, id: [], scale: [], str: [], jn: [], avg: [], n: 0, want: {}, ready: {}, busy: {}, fail: {} };
+  /* sky photographs (HDRI, Poly Haven CC0): light, reflections and the background sky; turned to match the sun of the drawing */
+  B.HDRIS = [["kloofendal_48d_partly_cloudy_puresky", "Clear day, few clouds"], ["farm_field_puresky", "Open field, bright"], ["citrus_orchard_puresky", "Soft day"], ["belfast_sunset_puresky", "Sunset"]];
   B.photoFor = function (id, L) {
-    var PH = B.PH; if (!PH.on || !L || L.p == null || L.p >= 16 || L.p === 12) return null;
+    var PH = B.PH; if (!PH.on || !L || L.p == null || L.p >= 16 || L.p === 12 || L.p === 17) return null;
     var sp = B.PHOTO.look[id] || B.PHOTO.pat[L.p]; if (!sp) return null;
-    var key = sp[0] + "|" + sp[1], st = PH.slots[key];
-    if (st == null) { if (PH.n >= 12) return null; st = PH.slots[key] = PH.n++; PH.id[st] = sp[0]; PH.scale[st] = sp[1]; PH.str[st] = sp[2] == null ? 1 : sp[2]; }
+    var key = sp[0] + "|" + sp[1] + "|" + (sp[2] == null ? 1 : sp[2]) + "|" + (sp[3] ? 1 : 0), st = PH.slots[key];
+    if (st == null) { if (PH.n >= 16) return null; st = PH.slots[key] = PH.n++; PH.id[st] = sp[0]; PH.scale[st] = sp[1]; PH.str[st] = sp[2] == null ? 1 : sp[2]; PH.jn[st] = sp[3] ? 1 : 0; }
     if (PH.ready[key]) return 40 + st;
     if (!PH.fail[key]) PH.want[key] = st;
     return null;

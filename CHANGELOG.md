@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z161
+- HDRI environment: worker route /api/hdri/<id> (1k .hdr, edge-cached); P.parseHDR (RLE RGBE); _envBuild: sun found (brightest pixel) and clipped, 512×256 working copy, 3 blurred copies, packed RGBM into stack layers 40–41; _envAlign turns it to the drawing's sun and computes SH9 irradiance; photoShade uses shIrr for sky light and envHDR (roughness-blended) for reflections; glass/water reflect it; sky pass shows it as a panorama. B.HDRIS list; 🌤 Sky button cycles, saved in bim.hdri.
+- Photo materials: 16 slots (stack now 42 layers), roughness map in the colour layer's alpha (per-pixel gloss), tile joints over photo (uPJ), many more looks mapped (oak/walnut/laminate/kota/marble-look/terracotta/plaster/texture paint/IPS/roof tiles/bark/leaves).
+- renderImage: progressive Photo Render — NS (default 24) frames with Halton sub-pixel camera jitter (_jP) and sun-disc jitter (_sunJ) averaged.
+
 ## 2026.11.21-z160
 - 3D Photo look (view3d photoShade): linear-light GGX shading, sun ×3 radiance, hemisphere sky light scaled by sky occlusion, warm indoor bounce, sky reflection by roughness, ACES tone + exposure (uExpo; walk ×1.3), slight desaturation; soft walker lamp only. Glass, water and lamps keep the old path.
 - Sky occlusion: 8 orthographic depth views (zenith + 7 at 35°) packed as RGBA into layers 0–7 of a 512×512×32 picture stack (uMA, unit 1), baked once per model.

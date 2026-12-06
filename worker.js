@@ -79,6 +79,16 @@ export default {
       if (request.method !== "POST") return fail(405, "method", "POST only.");
       try { return await dwgConvert(request, env); } catch (e) { return fail(500, "server", "Something went wrong on the server."); }
     }
+    if (url.pathname.startsWith("/api/hdri/")) {   /* sky photographs (CC0, Poly Haven) — 1k Radiance .hdr, cached at the edge */
+      const m = /^\/api\/hdri\/([a-z0-9_]{2,80})$/.exec(url.pathname);
+      if (!m || request.method !== "GET") return fail(400, "bad_hdri", "Bad sky request.");
+      const cache = caches.default, key = new Request(url.origin + url.pathname);
+      let hit = await cache.match(key); if (hit) return hit;
+      const up = await fetch("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/" + m[1] + "_1k.hdr", { cf: { cacheEverything: true, cacheTtl: 2592000 } });
+      if (!up.ok) return fail(up.status === 404 ? 404 : 502, "hdri_missing", "Sky picture not found.");
+      const res = new Response(up.body, { headers: { "content-type": "image/vnd.radiance", "cache-control": "public, max-age=2592000, immutable", "x-source": "Poly Haven (CC0)" } });
+      ctx.waitUntil(cache.put(key, res.clone())); return res;
+    }
     if (url.pathname.startsWith("/api/tex/")) {   /* photo textures (CC0, Poly Haven) for the 3D view, cached at the edge */
       const m = /^\/api\/tex\/([a-z0-9_]{2,60})\/(diff|nor_gl|rough)$/.exec(url.pathname);
       if (!m || request.method !== "GET") return fail(400, "bad_tex", "Bad texture request.");
