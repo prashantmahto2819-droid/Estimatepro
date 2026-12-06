@@ -113,9 +113,28 @@
   B.looks = function (d) { var bs = B.ensure(d); if (!bs.looks) bs.looks = {}; return bs.looks; };
   B.catLook = function (d, cat) { var L = (B.ensure(d).looks || {})[cat] || {}, def = (B.LOOK_CATS.filter(function (x) { return x[0] === cat; })[0] || [])[2]; return { l: B.LOOKS[L.l] ? L.l : def, c: L.c || null }; };
   /* a resolved look as a colour array the mesh builder understands: [r,g,b] with .p pattern, .s size, .g gloss, .a opacity */
+  /* photo materials (Poly Haven, CC0): [picture id, metres one picture covers] by look and by pattern.
+     The picture is tinted to the look's own colour, so a chosen paint or tile shade stays as it was. */
+  B.PHOTO = {
+    pat: { 1: ["brick_wall_02", 1.3], 2: ["concrete_block_wall", 1.8], 3: ["large_sandstone_blocks", 2.2], 4: ["concrete_wall_004", 2.5, 0.7], 5: ["beige_wall_001", 2.5, 0.3], 7: ["teak_veneer", 1.2],
+           8: ["box_profile_metal_sheet", 2.0], 10: ["leafy_grass", 3.5], 13: ["marble_01", 1.6], 14: ["interlocking_concrete_pavers", 1.6], 15: ["dirt", 3.0] },
+    look: { asphalt: ["asphalt_02", 4.0], deco_asphalt: ["asphalt_02", 4.0], gravel: ["gravel", 2.0], haul_road: ["gravel_floor_02", 3.0], wood_dark: ["walnut_veneer", 1.2],
+            granite: ["granite_tile", 1.2], granite_black: ["granite_tile", 1.2], deco_lawn: ["leafy_grass", 3.5], grass: ["leafy_grass", 3.5], stone_cladding: ["large_sandstone_blocks", 2.2] }
+  };
+  B.PH = { on: true, slots: {}, id: [], scale: [], str: [], avg: [], n: 0, want: {}, ready: {}, busy: {}, fail: {} };
+  B.photoFor = function (id, L) {
+    var PH = B.PH; if (!PH.on || !L || L.p == null || L.p >= 16 || L.p === 12) return null;
+    var sp = B.PHOTO.look[id] || B.PHOTO.pat[L.p]; if (!sp) return null;
+    var key = sp[0] + "|" + sp[1], st = PH.slots[key];
+    if (st == null) { if (PH.n >= 12) return null; st = PH.slots[key] = PH.n++; PH.id[st] = sp[0]; PH.scale[st] = sp[1]; PH.str[st] = sp[2] == null ? 1 : sp[2]; }
+    if (PH.ready[key]) return 40 + st;
+    if (!PH.fail[key]) PH.want[key] = st;
+    return null;
+  };
   B.look = function (id, colHex) {
     var L = B.LOOKS[id] || B.LOOKS.plaster, c = hex(colHex) || hex(L.c), out = c.slice();
-    out.p = L.p; out.s = L.s || 1; out.g = L.g || 0; out.a = L.a == null ? 1 : L.a; out.id = id; return out;
+    out.p = L.p;
+    var phP = B.photoFor(id, L); if (phP != null) out.p = phP; out.s = L.s || 1; out.g = L.g || 0; out.a = L.a == null ? 1 : L.a; out.id = id; return out;
   };
   /* look of a category, unless the element carries its own (id / colour) */
   B.lookFor = function (d, cat, elId, elCol) { var cl = B.catLook(d, cat); return B.look(elId && B.LOOKS[elId] ? elId : cl.l, elCol || (elId && B.LOOKS[elId] ? null : cl.c)); };

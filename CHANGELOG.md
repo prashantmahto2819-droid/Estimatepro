@@ -3,6 +3,12 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z160
+- 3D Photo look (view3d photoShade): linear-light GGX shading, sun ×3 radiance, hemisphere sky light scaled by sky occlusion, warm indoor bounce, sky reflection by roughness, ACES tone + exposure (uExpo; walk ×1.3), slight desaturation; soft walker lamp only. Glass, water and lamps keep the old path.
+- Sky occlusion: 8 orthographic depth views (zenith + 7 at 35°) packed as RGBA into layers 0–7 of a 512×512×32 picture stack (uMA, unit 1), baked once per model.
+- Photo materials: B.PHOTO maps patterns/looks to Poly Haven ids; B.photoFor gives pattern 40+slot once loaded (12 slots, layers 8–19 colour, 20–31 normal); picture tinted to the look colour (uPAv average, uPK strength: paint 0.3, concrete 0.7); normal map bump. Loaded via the worker route /api/tex/<id>/<diff|nor_gl> (edge-cached 30 days); model rebuilt when ready (onPhotoReady).
+- 📷 Photo look toggle in the 3D toolbar; Render uses Photo look when on.
+
 ## 2026.11.21-z159
 - CAD: pushPending() uploads device-only drawings (unsynced in the local index) after the drawing list loads with the cloud reachable.
 - server/cad.sql: private storage bucket cad-assets with per-user folder policies (image underlays, GLB models).
