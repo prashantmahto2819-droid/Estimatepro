@@ -77,7 +77,7 @@
     /* 1. type */
     h += '<section class="panel" style="padding:12px 14px"><h3 style="margin:0 0 8px">1. Building type <span class="muted" style="font-weight:500">भवन का प्रकार</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr));gap:8px">' +
       PL.ORDER.map(function (k) { var x = PL.TYPES[k]; return '<button type="button" class="btn ' + (k === P.type ? "pri" : "sec") + '" data-pltype="' + k + '" aria-pressed="' + (k === P.type) + '" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;height:auto;min-width:0;white-space:normal;overflow-wrap:anywhere"><span style="font-size:18px">' + x.icon + '</span><b>' + esc(x.n) + '</b><span style="font-size:12px;opacity:.8">' + esc(x.hi) + "</span></button>"; }).join("") + "</div></section>";
-    h += cadPanel();
+    h += cadPanel(); if (PL.sketchPanel) h += PL.sketchPanel(P);
     /* 2. plot and rules */
     var fld = function (k, lab, val, step, w) { return '<label style="display:flex;flex-direction:column;gap:2px;flex:0 0 auto"><span class="muted small">' + lab + '</span><input class="in small" style="width:' + (w || 90) + 'px" type="number" step="' + (step || 0.1) + '" data-plf="' + k + '" value="' + esc(String(val)) + '"></label>'; };
     h += '<section class="panel" style="padding:12px 14px"><h3 style="margin:0 0 8px">2. Plot and rules <span class="muted" style="font-weight:500">प्लॉट और नियम</span></h3><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
@@ -154,6 +154,9 @@
     return h + "</div>";
   };
   /* ---------- a plan from the user's own CAD line drawing ---------- */
+  /* for CAD Studio's "Make building" button and the sketch pad (plan/sketch.js) */
+  PL.planUI = { readDoc: async function (d, o) { o = o || {}; CI.src = "@doc"; CI.doc = d; CI.open = true; if (o.unit) CI.unit = o.unit; if (o.road) CI.road = o.road; if (o.floors != null) CI.floors = o.floors; await ciRead(); CI.doc = null; return P.res && P.res.cad ? P.res : null; },
+    build: function (i) { return build(i || 0); }, state: function () { return P; }, ci: function () { return CI; }, save: function () { save(); } };
   var CI = P.cimp = { open: false, list: null, src: "", unit: "auto", road: "auto", floors: 0, msg: "", busy: false, guide: false };
   function cadPanel() {
     var o = '<section class="panel" style="padding:12px 14px"><details' + (CI.open ? " open" : "") + ' data-plcad="1"><summary><b>Have a line drawing? Make the building from your CAD drawing</b> <span class="muted">अपनी CAD लाइन ड्रॉइंग से पूरा भवन बनाएँ</span></summary>' +
@@ -184,6 +187,7 @@
     var d = null, t = T(); CI.busy = true; CI.msg = "Reading the drawing…"; U.render();
     try {
       if (CI.src === "@open") d = EP.S.cad && EP.S.cad.ed && EP.S.cad.ed.doc && EP.S.cad.ed.doc.d;
+      else if (CI.src === "@doc") d = CI.doc;
       else { var L = await EP.cad.loadDoc(CI.src); d = L && L.data; }
       if (!d) { CI.msg = "Couldn't open that drawing."; return; }
       var rd = PL.readCadPlan(d, { unit: CI.unit, road: CI.road });
@@ -272,7 +276,8 @@
       /* electrical and plumbing go on their own sheets (one per floor and service, with legends); the architectural plans and the
          main sheet then show the building only, as drawing sets are normally issued — MEP → View → All brings them back */
       /* walk-through path for 3D → Tour / ● Record */
-      try { var wp = PL.walkPath && PL.walkPath(ed.doc.d); if (wp) { var Lw = ed.doc.d.layers; if (!Lw["A-CAMPATH"]) { var Lc2 = JSON.parse(JSON.stringify(Lw)); Lc2["A-CAMPATH"] = { color: 6, lw: 0.25, lt: "DASHED", on: true, lock: false, frz: false, plot: false }; ed.doc.set("layers", Lc2); }
+      var autoW = null; try { autoW = EP.bim.applyAutoCamPath ? EP.bim.applyAutoCamPath(ed) : null; if (autoW && !autoW.err) done.push("walkthrough route through " + autoW.rooms + " rooms" + (autoW.levels > 1 ? " on " + autoW.levels + " floors" : "") + " (3D → 🎬 Walkthrough)"); else autoW = null; } catch (er) { console.warn("autocam", er); autoW = null; }
+      if (!autoW) try { var wp = PL.walkPath && PL.walkPath(ed.doc.d); if (wp) { var Lw = ed.doc.d.layers; if (!Lw["A-CAMPATH"]) { var Lc2 = JSON.parse(JSON.stringify(Lw)); Lc2["A-CAMPATH"] = { color: 6, lw: 0.25, lt: "DASHED", on: true, lock: false, frz: false, plot: false }; ed.doc.set("layers", Lc2); }
         ed.doc.begin("Walk-through path"); ed.doc.d.ents.filter(function (e) { return e.layer === "A-CAMPATH"; }).forEach(function (e) { ed.doc.del(e.id); }); ed.doc.add({ t: "pline", pts: wp, closed: false, layer: "A-CAMPATH", lvl: "L0" }); ed.doc.commit(); done.push("walk-through path (3D → Tour, ● Record for the video)"); } } catch (er) { console.warn("walk", er); }
       if (P.mep && ed.doc.d.mep) { try { await PL.autoRun(ed, "MEPSHEETS", []); ed.doc.set("mep", Object.assign({}, ed.doc.d.mep, { view: "B" })); ed.dirty = true; done.push("separate electrical and plumbing sheets"); } catch (er) { console.warn("mepsheets", er); } }
       var sL = ed.doc.d.layers["A-SITE"]; if (sL) sL.on = siteOn !== false; ed.dirty = true;

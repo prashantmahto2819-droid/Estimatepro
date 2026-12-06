@@ -163,6 +163,23 @@
     test: function () { return Rc(0, 0, 240, 160, "#eef2f5") + Rc(0, 118, 240, 42, "#cfd5da") + shadow(120, 124, 96, 6) + ds(G(box(36, 72, 50, 46, 16, 12, "#d9dcdf", u("conc"), "#9aa1a8", ' filter="' + u("tx") + '"') + Rc(110, 40, 46, 78, "#2f6fa8", 4) + Rc(116, 48, 34, 20, "#cfe8fb", 2) + P("M120 58h8l4-6 4 10 4-6h6", null, "#1d5a8a", 1.5) + C(124, 84, 5, "#e74c3c") + C(142, 84, 5, "#2ecc71") + Rc(170, 30, 40, 88, "#fff", 6) + rep(5, function (i) { return P("M178 " + (44 + i * 14) + "h24", null, "#9aa5b1", 3); }), DS)); },
     tray: function () { return shadow(120, 128, 100, 6) + ds(G(P("M24 70l40-26h156l-40 26z", "#c9d0d6") + Rc(24, 70, 156, 40, u("gi")) + P("M180 70l40-26v40l-40 26z", "#8a949d") + rep(12, function (i) { return E(36 + i * 12, 90, 3.5, 6, "#5a646d"); }) + rep(3, function (i) { return tube("M" + (60 + i * 26) + " 62c40-10 80-10 120-22", 7, ["bk", "bk", "cu"][i]); }), DS)); },
     trafo: function () { return ground(132) + shadow(120, 134, 86, 6) + ds(G(Rc(64, 56, 112, 76, u("msH"), 4) + rep(7, function (i) { return Rc(44, 62 + i * 9, 20, 5, u("ms"), 2) + Rc(176, 62 + i * 9, 20, 5, u("ms"), 2); }) + Rc(84, 36, 72, 20, u("ms"), 4) + [96, 120, 144].map(function (x) { return rep(4, function (k) { return Rc(x - 7, 14 + k * 6, 14, 4, "#8a6a4a", 2); }) + Rc(x - 2, 10, 4, 6, u("cu")); }).join("") + Rc(110, 96, 20, 14, "#f2b51b", 2), DS)); },
+    /* materials and sundries (basic rates and other items that name no building product) */
+    bolt: function () { var hex = function (x, y, r, f) { var p = ""; for (var i = 0; i < 6; i++) { var a = Math.PI / 6 + i * Math.PI / 3; p += (i ? "L" : "M") + (x + r * Math.cos(a)).toFixed(1) + " " + (y + r * Math.sin(a)).toFixed(1); } return P(p + "z", f, "#3a4148", 1); };
+      return shadow(120, 128, 92, 7) + ds(G(Rc(40, 64, 120, 22, u("giH"), 3) + rep(16, function (i) { return P("M" + (70 + i * 6) + " 64l-3 22", null, "#5d666e", 1.2); }) + Rc(26, 56, 18, 38, u("gi"), 3) + Rc(22, 56, 6, 38, "#7d8790", 2) +
+        G(hex(176, 75, 24, u("gi")) + C(176, 75, 11, "#4a535b") + C(176, 75, 7, "#2b3035"), "") + E(120, 120, 22, 8, u("gi"), "#3a4148") + E(120, 120, 9, 3.2, "#e7ecf1") + hex(196, 124, 14, u("ms")) + C(196, 124, 6, "#2b3035"), DS)); },
+    fitting: function () { return shadow(120, 124, 92, 7) + ds(G(Rc(38, 62, 50, 28, u("cuH"), 3) + rep(8, function (i) { return P("M" + (42 + i * 6) + " 62v28", null, "#8a4a1c", 1.2); }) + P("M88 54h26v44H88z", u("cu"), "#6b330e") + P("M114 58h22l8-4h8v44h-8l-8-4h-22z", u("cu"), "#6b330e") + Rc(152, 64, 52, 24, u("cuH"), 3) + rep(8, function (i) { return P("M" + (156 + i * 6) + " 64v24", null, "#8a4a1c", 1.2); }) + P("M90 60h22", null, "#fff", 2, ' stroke-opacity=".5"'), DS)); },
+    flat: function () { return shadow(120, 132, 100, 8) + ds(G(rep(5, function (i) { var y = 104 - i * 13, x = 22 + i * 6; return P("M" + x + " " + y + "l30-18h150l-30 18z", u("ms"), "#3d454d", 0.8) + Rc(x, y, 150, 6, "#59626b") + P("M" + (x + 150) + " " + y + "l30-18v6l-30 18z", "#454d55"); }) + P("M30 108l30-18h150", null, "#fff", 1.4, ' stroke-opacity=".5"'), DS + ' filter="' + u("mt") + '"')); },
+    machine: function () { return ground(128) + shadow(118, 130, 92, 6) + ds(G(Rc(52, 92, 100, 26, "#f2b51b", 4) + Rc(62, 66, 44, 28, "#e0a414", 3) + Rc(68, 70, 20, 16, u("sky"), 2) + P("M100 72L196 18", null, "#e0a414", 8) + P("M100 72L196 18", null, "#b98510", 2) + P("M196 18v58", null, "#3a4148", 1.5) + P("M190 76h12l-6 10z", u("ms")) +
+        Rc(46, 116, 112, 14, "#2b2f33", 7) + rep(6, function (i) { return C(56 + i * 18, 123, 5, u("gi")); }), DS)); },
+    bag: function () { var b = function (x, y, c) { return P("M" + x + " " + y + "c8-6 64-6 72 0l4 40c-10 6-70 6-80 0z", c, "#9a8d78", 1) + P("M" + (x + 10) + " " + (y + 14) + "h52v14h-52z", "#c0392b") + P("M" + (x + 6) + " " + (y + 2) + "c10-4 52-4 62 0", null, "#fff", 1.4, ' stroke-opacity=".6"'); };
+      return shadow(120, 132, 96, 8) + ds(G(b(36, 78, "#e8dfcc") + b(116, 78, "#ece4d2") + b(76, 40, "#f1eadb"), DS + ' filter="' + u("tx") + '"')); },
+    heap: function () { return ground(124) + shadow(120, 126, 100, 6) + ds(G(P("M18 126C50 70 80 44 120 44s72 26 104 82z", "#9c968c") + P("M40 126C66 86 92 64 124 62s58 24 82 64z", "#b3ada2"), DS + ' filter="' + u("tx") + '"')) + rep(40, function (i) { var x = 40 + ((i * 47) % 160), y = 70 + ((i * 31) % 54); return y > 126 - Math.abs(x - 120) * 0.2 ? "" : E(x, y, 2.5 + (i % 3), 2 + (i % 2), ["#7f796f", "#d0cabe", "#8f897e"][i % 3]); }); },
+    fuel: function () { return shadow(120, 132, 92, 7) + ds(G(P("M40 52h62l12 14v62H40z", "#c0392b", "#7d241b") + P("M52 40h26v12H52z", "#7d241b") + P("M48 64l54 56M102 64l-54 56", null, "#a83226", 4) + Rc(140, 56, 56, 72, "#d64534", 24) + Rc(150, 36, 36, 22, u("gi"), 6) + C(168, 32, 8, "#2b3035") + P("M146 76h44", null, "#fff", 3, ' stroke-opacity=".35"'), DS)); },
+    chem: function () { return shadow(120, 134, 96, 7) + ds(G(Rc(34, 44, 84, 88, u("ms"), 6) + E(76, 44, 42, 9, "#8a949d", "#3a4148") + P("M34 66h84M34 108h84", null, "#3a4148", 2) + Rc(54, 76, 44, 24, "#f2c94c", 3) + P("M140 76h64l-6 56h-52z", "#f6f6f2", "#a7b0b8") + E(172, 76, 32, 6, "#e3e7ea", "#a7b0b8") + P("M146 74c0-20 52-20 52 0", null, "#5d666e", 2) + Rc(150, 96, 44, 18, "#2d9cdb", 2), DS)); },
+    gasket: function () { return shadow(120, 128, 92, 7) + ds(G(E(84, 86, 50, 40, "#1d1f20") + E(84, 86, 34, 26, "#e7ecf1") + P("M44 70c10-18 50-28 76-8", null, "#5d5f61", 3, ' stroke-opacity=".7"') + E(178, 98, 30, 30, "#f2c94c", "#b7922c") + E(178, 98, 12, 12, "#e7ecf1", "#b7922c") + P("M196 120h30v8h-30z", "#f2c94c"), DS)); },
+    mesh: function () { return Rc(0, 0, 240, 160, "#eef2f5") + ds(G(rep(13, function (i) { return P("M" + (24 + i * 16) + " 20v120", null, "#7d8790", 2.4); }) + rep(8, function (i) { return P("M20 " + (24 + i * 16) + "h200", null, "#9aa4ad", 2.4); }), DS)); },
+    weld: function () { return Rc(0, 0, 240, 160, "#2b3138") + Rc(30, 94, 180, 22, u("ms")) + Rc(30, 70, 90, 24, u("msH")) + E(122, 92, 30, 30, u("glow")) + C(122, 92, 5, "#fffbe0") + rep(14, function (i) { var a = -0.3 - i * 0.2; return P("M122 92l" + (Math.cos(a) * (20 + i * 3)).toFixed(1) + " " + (Math.sin(a) * (16 + i * 2)).toFixed(1), null, "#ffd36b", 1.2); }) + P("M140 20l-16 70", null, "#3a4148", 6) + Rc(132, 8, 22, 18, "#c0392b", 3); },
+    labour: function () { return ground(132) + shadow(120, 134, 40, 5) + ds(G(C(120, 48, 15, "#c68b59") + P("M102 44c0-16 36-16 36 0z", "#f2b51b") + Rc(98, 42, 44, 5, "#e0a414", 2) + P("M98 66h44l6 44h-56z", "#f39c12") + P("M106 66l14 20 14-20", null, "#fff", 2) + Rc(100, 108, 16, 26, "#34495e", 2) + Rc(124, 108, 16, 26, "#34495e", 2) + P("M98 70l-16 34M142 70l16 34", null, "#c68b59", 9), DS)); },
     misc: function () { return Rc(0, 0, 240, 160, "#e9eef2") + shadow(120, 146, 50, 5) + ds(G(Rc(70, 22, 100, 120, "#fff", 8) + Rc(96, 14, 48, 18, u("gi"), 4) + rep(4, function (i) { return P("M86 " + (54 + i * 20) + "l6 6 10-12", null, "#19a974", 3) + P("M112 " + (54 + i * 20) + "h42", null, "#9aa5b1", 3); }), DS)); }
   };
   var RULES = [
@@ -238,6 +255,29 @@
     [/compact(ing|ion|ed)|consolidat|\bfilling\b|ramming|rolling (with|by)|road roller|embankment|sand filling|back ?fill/i, "roller", "Filling / compaction"],
     [/excavat|earth ?work|trench|digging|cutting (in|of) (earth|soil|rock|road|hill)|surface dressing of ground|clearing|jungle|site clear|grubbing|levelling/i, "dig", "Earthwork"]
   ];
+  /* second choice, only when no product above matched: materials, sundries, plant and labour (basic rates and similar items) */
+  var RULES2 = [
+    [/\bbolts?\b|\bnuts?\b|screws?|rivets?|washers?|anchor fasten|fastner|fastener|\bhooks?\b|turn ?buckle|pintels?|dowel|\bcleat|expandable/i, "bolt", "Bolts, nuts and screws"],
+    [/connector|adapter|adaptor|coupler|coupling|union|nipple|reducer|\bplug\b|\bcap\b|sockets? (for|of) pipe|male|female|threaded|compression fitting|elbow|ferrule|\bjet\b|waste\b/i, "fitting", "Pipe fitting"],
+    [/\bflats?\b|plates?\b|square bars?|round bars?|\brods?\b|strips?|angles?\b|sections?\b|extruded|profile|beading|edging|\bbeads?\b|level adjuster|pedestal|stinger|\bsteel\b|aluminium|\biron\b/i, "flat", "Steel / aluminium sections"],
+    [/hire charges|\bhire\b|crane|\bplant\b|\btph\b|\btpn\b|machine|mixer|vibrator|excavator|\bjcb\b|tractor|tipper|dozer|grader|paver finisher|compressor|winch|hoist|\bpulley/i, "machine", "Machinery / hire"],
+    [/welding|welded|\bweld\b|gas cutting/i, "weld", "Welding"],
+    [/cement\b|\blime\b|surkhi|whiting|gypsum|plaster of paris|\bpop\b|powder|putty|\bfly ?ash|bleaching|\bkg\b.*bag/i, "bag", "Cement / lime / powder"],
+    [/aggregate|\bsand\b|stone dust|grit|metal\b.*mm|ballast|moorum|murrum|gravel|chips|rubble|\bearth\b|\bsoil\b|\bsod\b/i, "heap", "Sand / aggregate"],
+    [/diesel|petrol|kerosene|\blpg\b|\bgas\b|fuel|mobil|lubricant|\boil\b|grease|spirit|solvent|thinner/i, "fuel", "Fuel / oil"],
+    [/adhesive|sealant|sealing|compound|epoxy|polymer|chemical|acid|chloride|nitrate|acetate|admixture|bitumen|emulsion|primer|resin|\bfoam\b|polyurethane|silicon|curing|shuttering oil|cementeous|cementitious/i, "chem", "Chemicals / compounds"],
+    [/gaskets?|rubber|\btape\b|epdm|neoprene|spun yarn|\byarn\b|baker rod|backer rod|\bcloth\b|dhoti|sand ?paper|sanding|buffers?|vapour barrier|membrane|polythene|polyvinyl|\bsheet\b.*micron/i, "gasket", "Rubber, tape and sundries"],
+    [/wire mesh|weld mesh|expanded metal|grating|\bmesh\b|\bnet\b|netting|jali/i, "mesh", "Mesh / grating"],
+    [/mason|beldar|coolie|mazdoor|labour|labourer|carpenter|plumber|fitter|blacksmith|painter|electrician|wireman|helper|mate\b|bhisti|chowkidar|skilled|unskilled|operator|driver|cleaner|mali|gardener|watchman|khalasi/i, "labour", "Labour"],
+    [/board|ply\b|plywood|\beps\b|blocks?\b|panel/i, "wood", "Boards and panels"],
+    [/\btiles?\b/i, "floor", "Tiles"],
+    [/\bbends?\b/i, "bend", "Bend"], [/\btees?\b|cross-?t\b/i, "tee", "Tee"], [/bib ?cock|bibcock/i, "tap", "Tap"], [/flange|collar|coller/i, "fitting", "Pipe fitting"],
+    [/loader|backhoe|boom placer|conveyor|\bboat\b|compressed air|drilling|jack\b|\bprop\b|span\b/i, "machine", "Machinery / hire"],
+    [/engineer|technician|driller|diver|supervisor|surveyor|foreman/i, "labour", "Labour"],
+    [/explosive|detonator|gelatin/i, "demo", "Blasting"], [/insulation|polystyrene|\bpuf\b|pu spray|thermocol/i, "wproof", "Insulation"],
+    [/pigment|colou?r/i, "paint", "Colour / pigment"], [/bamboo|ballies|bally|challies|sticks|fascines/i, "wood", "Bamboo / ballies"],
+    [/\bsheet\b|thick\b|\bmm\b.*thick/i, "flat", "Sheet / plate"], [/coal|charcoal|cowdung|bhusa|manure/i, "heap", "Bulk material"]
+  ];
   var UNIT = { cum: "concrete", sqm: "floor", metre: "pipe", m: "pipe", rm: "pipe", each: "misc", no: "misc", kg: "steel", quintal: "steel", point: "wiring" };
   /* the exact product inside a kind: Indian / European WC, pillar / bib / stop cock, tube / street / flood light … */
   var VAR = {
@@ -280,9 +320,10 @@
     if (best && best.r[1] === "manhole" && /gully|\btrap\b/i.test(text)) for (i = 0; i < RULES.length; i++) if (RULES[i][1] === "trap") return RULES[i];
     return best && best.r;
   }
+  function pick2(text) { var best = null; for (var i = 0; i < RULES2.length; i++) { var m = RULES2[i][0].exec(text); if (m && (!best || m.index < best.at)) best = { r: RULES2[i], at: m.index }; } return best && best.r; }
   EP.itemPic = function (desc, unit) {
     var key = cache[desc]; if (!key) {
-      var d = String(desc || ""), head = clean(d.split(/ — | - |:/)[0]).slice(0, 170), hit = pick(head) || pick(d);
+      var d = String(desc || ""), head = clean(d.split(/ — | - |:/)[0]).slice(0, 170), hit = pick(head) || pick(d) || pick2(head) || pick2(d);
       if (hit) {
         var k = hit[1], lab = hit[2], v = VAR[k];
         if (v) for (var i = 0; i < v.length; i++) if (v[i][0].test(head)) { k = v[i][1]; lab = v[i][2]; break; }
@@ -294,7 +335,7 @@
     }
     var p = key.split("|"); return { key: p[0], label: p[1], svg: s(function () { return D[p[0]](p[2] || undefined); }) };
   };
-  EP.itemPicKinds = function () { return RULES.map(function (r) { return [r[1], r[2]]; }); };
+  EP.itemPicKinds = function () { var seen = {}; return RULES.concat(RULES2).map(function (r) { return [r[1], r[2]]; }).filter(function (k) { if (seen[k[0]]) return false; seen[k[0]] = 1; return true; }); };
   EP.itemPicSvg = function (k, m) { return D[k] ? s(function () { return D[k](m); }) : ""; };
   EP.itemPicAll = function () { return Object.keys(D); };
 })();

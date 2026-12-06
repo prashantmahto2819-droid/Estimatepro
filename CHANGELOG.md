@@ -3,6 +3,13 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z166
+- bim/autocam.js: B.autoCamPath — route through all rooms: connections from doors / openings (rooms either side) and room edges with no wall (open plan); main door chosen by room name and road side; BFS tree per level, visited with turn-backs, ending at the stair room; rooms open only to the outside reached by walking round the footprint; stairs climbed tread by tread (approached round the flights), then the floor above. B.applyAutoCamPath saves it (camLvl, camStairs, camAuto). Tour climbs only the route's stairs, only upwards, when auto.
+- 3D 🎬 Walkthrough panel: make / redraw the route, speed presets (0.5 / 0.7 / 0.9 / 1.2 m/s), lens, look-round time, music; suggestion to make a route when a drawing with rooms is opened in 3D; Tour makes one if there is none; planner Build makes one.
+- bim/music.js: three built-in pieces composed with Web Audio (no recordings to license) and the user's own music files (kept on the device, IndexedDB); mixed into the recording (MP4 AAC or WebM Opus), fading out at the end.
+- plan/sketch.js: Building Planner sketch pad (strokes simplified, made square, snapped to walls / outline / 15 cm grid; room names; undo; read or build; open in CAD) → line drawing read by cadimp. CAD Studio 🏗 Make building (road side, floors, units; check in Planner or build now). PL.planUI hooks in ui-plan.
+- itempics: second-choice kinds for items naming no product (bolts, pipe fittings, sections, machinery / hire, welding, cement / lime, sand / aggregate, fuel, chemicals, rubber / tape, mesh, labour, boards, tiles, …) with new drawings; uncovered SOR items 0.3 %, basic rates 4 %.
+
 ## 2026.11.21-z165
 - Path tracer: depth of field (uAper lens radius; auto focus by tracing the centre ray; thin-lens sampling). Render dialog: Camera blur Off / Light (4 mm) / Strong (12 mm).
 - Night path-traced renders: P.ptGlare — bright parts blurred twice and added (lens glow round lamps); skipped where canvas filter is unsupported.

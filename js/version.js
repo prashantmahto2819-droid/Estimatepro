@@ -1,5 +1,5 @@
 /* App version + "what's new" — the super admin is offered to send this on WhatsApp after each upload. Change both with every release. */
-window.EP_VER = "2026.11.21-z165";
-window.EP_NOTES = "\ud83d\udcf7 Render: Camera blur (depth of field) \u2014 Light or Strong; the camera focuses on what is in the middle of the picture and the rest goes softly out of focus, like a real lens. Night renders get a soft glow round lamps. New \u201cRender all scenes\u201d: every saved scene is path traced one after another and all the pictures download together as one ZIP.";
+window.EP_VER = "2026.11.21-z166";
+window.EP_NOTES = "\ud83c\udfac 3D \u2192 Walkthrough: the route through every room is made for you (in by the main door, round each room, up the stairs to each floor); speed presets Slow 0.5 / Calm 0.7 / Normal 0.9 / Brisk 1.2, lens, look-round time; background music (3 built-in pieces, or add your own MP3) recorded into the Full HD video. \u270f Building Planner: sketch the layout by hand \u2014 crooked lines come out straight, tap to name rooms, then Make the building. \ud83c\udfd7 CAD Studio: new Make building button \u2014 your line drawing becomes the full building in one step. \ud83d\uddbc Pictures for basic rates and other items too: bolts, fittings, sections, machinery, cement, aggregate, fuel, chemicals, rubber and tape, mesh, welding, labour.";
 /* pictures of this update: [file in /updates, caption]. Shown to the owner with the WhatsApp "what's new" message. */
 window.EP_PICS = [];
