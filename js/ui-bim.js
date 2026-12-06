@@ -586,7 +586,7 @@
           "<td class='num'>" + (x.qty != null ? UN.trimNum(x.qty, 3) + " " + esc(x.unit) : "—") + "</td><td class='num'>" + (rate != null ? U.inr(rate) : "—") + "</td><td class='num'>" + (amt != null ? U.inr(amt) : "—") + "</td>" + (E ? "<td class='num'" + (diff ? " style='color:var(--warn);font-weight:600' title='The model changed after it was sent'" : "") + ">" + (c.est != null ? UN.trimNum(c.est, 3) + (diff ? " ⚠" : " ✓") : "—") + "</td>" : "") + "</tr>";
       });
       h += "</tbody><tfoot><tr><td></td><td colspan='6'>Total of the rows with an item</td><td class='num'>₹" + U.inr(tot) + "</td>" + (E ? "<td></td>" : "") + "</tr></tfoot></table></div>";
-      h += "<div class='row' style='gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px'>" + (mine.length ? "<label class='cad-f' style='grid-template-columns:auto 1fr'><span>Estimate</span><select class='in small' id='q-est'>" + mine.map(function (e) { return "<option value='" + esc(e.id) + "'" + (e.id === estId ? " selected" : "") + ">" + esc(e.name) + "</option>"; }).join("") + "</select></label><label class='cad-f' style='grid-template-columns:auto 1fr'><span>Part</span><select class='in small' id='q-part'>" + (est() ? est().doc.parts.map(function (p) { return "<option value='" + esc(p.id) + "'>" + esc(p.name) + "</option>"; }).join("") : "") + "</select></label><button type='button' class='btn pri sm' data-qsend='1'>Send / update estimate</button>" : "<span class='muted'>Make an estimate first to send these quantities.</span>") +
+      h += "<div class='row' style='gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px'>" + (true ? "<label class='cad-f' style='grid-template-columns:auto 1fr'><span>Estimate (" + mine.length + ")</span><select class='in small' id='q-est'>" + (mine.length ? "" : "<option value=''>— choose —</option>") + "<option value='__new'>＋ New estimate…</option>" + mine.map(function (e) { return "<option value='" + esc(e.id) + "'" + (e.id === estId ? " selected" : "") + ">" + esc(e.name) + "</option>"; }).join("") + "</select></label><label class='cad-f' style='grid-template-columns:auto 1fr'><span>Part</span><select class='in small' id='q-part'>" + (est() ? est().doc.parts.map(function (p) { return "<option value='" + esc(p.id) + "'" + (p.id === C.qPart ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "<option value='__newp'>＋ New part…</option>" : "") + "</select></label><button type='button' class='btn pri sm' data-qsend='1'>Send / update estimate</button>" : "") +
         "<button type='button' class='btn sec sm' data-qcsv='1'>Download CSV</button><span class='grow'></span><button type='button' class='btn ghost sm' data-dlg='close'>Close</button></div>";
       return h;
     }
@@ -607,7 +607,19 @@
         if (S.est.cur && S.est.cur.id === E.id) U.render(); dlg.querySelector(".cad-dlgbox").innerHTML = body(); return;
       }
     });
-    dlg.addEventListener("change", function (ev) { var t = ev.target; if (t.id === "q-est") { estId = t.value; dlg.querySelector(".cad-dlgbox").innerHTML = body(); } if (t.dataset.qinc != null) { sched[+t.dataset.qinc].include = t.checked; dlg.querySelector(".cad-dlgbox").innerHTML = body(); } });
+    dlg.addEventListener("change", async function (ev) { var t = ev.target;
+      if (t.id === "q-est" && t.value === "__new") {   /* a new estimate for these quantities, made here without leaving the drawing */
+        var nm = window.prompt("Name of the new estimate", ed.doc.d.name || "New estimate"); if (!nm || !nm.trim()) { t.value = estId || ""; return; } nm = nm.trim();
+        var nd = U.est.newDoc(), rn = await U.db().from("estimates").insert({ name: nm, gst: nd.gst, data: nd, owner: S.me.id }).select("id").single();
+        if (U.fail(rn, "Couldn't create the estimate (it needs the network).")) { t.value = estId || ""; return; }
+        var ne = { id: rn.data.id, owner: S.me.id, name: nm, created: Date.now(), updated: Date.now(), srvAt: Date.now(), doc: nd };
+        if (S.est.owner === S.me.id && S.est.list) { S.est.list.unshift(ne); S.est.mine = S.est.list; } else { S.est.mine = [ne].concat(S.est.mine || []); }
+        if (mine.indexOf(ne) < 0) mine.unshift(ne); estId = ne.id; C.qEst = ne.id; C.qPart = nd.parts[0].id; if (U.logAct) U.logAct("est_new", nm);
+        dlg.querySelector(".cad-dlgbox").innerHTML = body(); U.toast("Created estimate " + nm + " — now press Send / update estimate"); return; }
+      if (t.id === "q-part" && t.value === "__newp") { var E2 = est(); if (!E2) return; var pn = window.prompt("Name of the new part", ed.doc.d.name || "Part " + String.fromCharCode(65 + E2.doc.parts.length)); if (!pn || !pn.trim()) { t.value = C.qPart || E2.doc.parts[0].id; return; } var pid = EP.uid(); E2.doc.parts.push({ id: pid, name: pn.trim() }); C.qPart = pid; dlg.querySelector(".cad-dlgbox").innerHTML = body(); return; }
+      if (t.id === "q-part") { C.qPart = t.value; return; }
+      if (t.id === "q-est") { estId = t.value; C.qPart = null;
+ dlg.querySelector(".cad-dlgbox").innerHTML = body(); } if (t.dataset.qinc != null) { sched[+t.dataset.qinc].include = t.checked; dlg.querySelector(".cad-dlgbox").innerHTML = body(); } });
     var st = 0; dlg.addEventListener("input", function (ev) { var t = ev.target; if (t.dataset.qsrch != null) { search[+t.dataset.qsrch] = t.value; clearTimeout(st); st = setTimeout(function () { var pos = t.selectionStart, i = t.dataset.qsrch; dlg.querySelector(".cad-dlgbox").innerHTML = body(); var n = dlg.querySelector("[data-qsrch='" + i + "']"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); } });
     dlg.querySelector(".cad-dlgbox").classList.add("wide");
   };

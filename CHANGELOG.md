@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z157
+- CAD Quantities dialog: ＋ New estimate (created in place, no tab change) and ＋ New part options; estimate count in the label; chosen part is kept between sends; dialog no longer says 'Make an estimate first' when there are none.
+
 ## 2026.11.21-z156
 - 3D Record: the canvas is held at 1920 × 1080 while recording (object-fit contain in the panel), codec H.264 High (avc1.640028) or Main, else VP9 WebM, 12 Mbps. Fixes squeezed, blocky videos (odd/changing canvas sizes; baseline H.264 profile cannot carry full HD).
 
