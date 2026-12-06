@@ -267,7 +267,7 @@
       }
       var sc = (bim(ed).scenes || []).map(function (x) { return x.view; }).filter(function (x) { return x && x.t; }), g0 = v.getView(), keys;
       if (sc.length >= 2) keys = [g0].concat(sc); else { keys = []; for (var qi = 0; qi <= 8; qi++) keys.push({ t: g0.t.slice(), yaw: g0.yaw + qi * Math.PI / 4, pitch: Math.max(0.18, Math.min(0.6, g0.pitch)), dist: g0.dist }); }
-      var per = 3500, T0 = performance.now(), run = C.v3tour = {}; btn("tour", true); v.spin = false;
+      var per = Math.max(1500, (+(bim(ed).sceneSec) || 3.5) * 1000), T0 = performance.now(), run = C.v3tour = {}; btn("tour", true); v.spin = false;
       say(sc.length >= 2 ? "Tour through " + sc.length + " saved scenes. Press Tour again to stop." : "Tour: once round the model. Save views in 🎬 Scenes to make your own route.");
       var ease = function (x) { return x * x * (3 - 2 * x); }, lerp = function (a, b2, k) { return a + (b2 - a) * k; }, ang = function (a, b2, k) { var dd = b2 - a; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI; return a + dd * k; };
       (function step() {
@@ -363,7 +363,7 @@
       var sc = B.meshes(ed.doc, opts);
       console.log("build3d: groups=" + sc.groups.length + " bbox=" + JSON.stringify(sc.bbox));
       /* merge edge lines from groups into sc.lines */
-      var allE = []; sc.groups.forEach(function (g) { if (g.e && g.e.length) allE.push.apply(allE, g.e); });
+      var allE = []; sc.groups.forEach(function (g) { if (g.e && g.e.length) for (var ei = 0; ei < g.e.length; ei++) allE.push(g.e[ei]); });   /* a loop, not push.apply: very large models (terrain) overflow the call stack */
       if (allE.length) sc.lines = allE;
       try { C.v3.setWallMask((sc.lights && sc.lights.length) ? wallMask(ed, sc.bbox) : null); } catch (erM) { console.warn("wall mask", erM); }
       C.v3.setScene(sc, true); C.v3bbox = sc.bbox; C.v3cutMax = sc.bbox[5]; applyCut(C); syncSel(ed, C); applySun(ed, C);

@@ -52,7 +52,7 @@ in vec4 vC;
 in float vI;
 in vec3 vM;
 uniform vec3 uSun,uEye,uSunCol,uSky,uGnd,uHor;
-uniform float uSel,uCut,uShadow,uSMs,uStyle,uFog,uAmb,uHead,uXr,uSecFill,uTm;
+uniform float uSel,uCut,uShadow,uSMs,uStyle,uFog,uAmb,uHead,uXr,uSecFill,uTm,uFogK;
 uniform vec3 uSecCol;
 uniform vec4 uBox;
 uniform vec4 uPL[32];   /* light fittings: xyz + strength */
@@ -270,7 +270,7 @@ void main(){
   /* fog */
   if(uFog>0.5){
     float d=length(vP-uEye);
-    float f=1.0-exp(-d*d*0.00004);
+    float f=1.0-exp(-d*d*uFogK);
     col=mix(col,uHor,clamp(f,0.0,0.85));
   }
 
@@ -1006,7 +1006,7 @@ P.prototype.render=function(pick){
     D('lp valid='+gl.isProgram(this.lp)+' link='+gl.getProgramParameter(this.lp,gl.LINK_STATUS));
     D('sp valid='+gl.isProgram(this.sp)+' link='+gl.getProgramParameter(this.sp,gl.LINK_STATUS));
     /* check main program uniforms */
-    var mu=this.mp.u, mnames='uVP uL uSun uEye uSunCol uSky uGnd uHor uSel uCut uShadow uSMs uStyle uFog uAmb uHead uXr uBox uPLn uPLk uK uSM'.split(' ');
+    var mu=this.mp.u, mnames='uVP uL uSun uEye uSunCol uSky uGnd uHor uSel uCut uShadow uSMs uStyle uFog uAmb uHead uXr uBox uPLn uPLk uK uSM uFogK'.split(' ');
     var mloc=[]; for(var i=0;i<mnames.length;i++) mloc.push(mnames[i]+'='+(mu[mnames[i]]!==null&&mu[mnames[i]]!==undefined?'OK':'NULL'));
     D('mp uniforms: '+mloc.join(' '));
     /* check sky program uniforms */
@@ -1164,7 +1164,7 @@ P.prototype.render=function(pick){
   gl.uniform1f(u.uShadow,this.shadows?1:0);
   gl.uniform1f(u.uSMs,this.smSize);
   gl.uniform1f(u.uStyle,this.style);
-  gl.uniform1f(u.uFog,this.fog?1:0);
+  gl.uniform1f(u.uFog,this.fog?1:0); { const fr=Math.max(120,this.walk?120:(this.dist||120), (this.R||0)*1.2); gl.uniform1f(u.uFogK,0.00004*Math.pow(120/fr,2)); }   /* haze thins out for big sites (mines, roads) so far views stay clear */
   { const L=this.lights||[], t=this.walk&&this.we?this.we:this.t, near=L.map(function(l){return{l:l,d:(l[0]-t[0])*(l[0]-t[0])+(l[1]-t[1])*(l[1]-t[1])+(l[2]-t[2])*(l[2]-t[2])};}).sort(function(a,b){return a.d-b.d;}).slice(0,32), arr=new Float32Array(128);
     const arc=new Float32Array(96); near.forEach(function(x,i){ arr[i*4]=x.l[0]; arr[i*4+1]=x.l[1]; arr[i*4+2]=x.l[2]; arr[i*4+3]=x.l[3]==null?1:x.l[3]; const c=x.l[4]||[1,0.9,0.72]; arc[i*3]=c[0]; arc[i*3+1]=c[1]; arc[i*3+2]=c[2]; });
     if(!this._plcLoc) this._plcLoc=gl.getUniformLocation(this.mp,'uPLc'); gl.uniform3fv(this._plcLoc,arc);

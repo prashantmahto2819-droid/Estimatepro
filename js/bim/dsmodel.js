@@ -9,7 +9,7 @@
      ["p", [[x,y],…], z0, z1, look, holes?]              polygon prism (holes: array of polygons)
      ["m", [x,y,z], [x,y,z], bw, bh, look, rollDeg?]     rectangular member between two 3D points (bw across, bh deep)
      ["i", [x,y,z], [x,y,z], B, D, tf, tw, look, rollDeg?]  I-section member (flange width B, depth D, flange tf, web tw)
-     ["q", [x,y,z], [x,y,z], [x,y,z], [x,y,z], look]     thin two-sided sheet through four 3D points */
+     ["q", [x,y,z], [x,y,z], [x,y,z], [x,y,z], look, noEdge?]  thin two-sided sheet through four 3D points (noEdge 1: no outline, for terrain) */
 (function () {
   "use strict";
   var EP = window.EP, B = EP.bim, G = EP.geom, K = 0.001, TAU = Math.PI * 2; if (!B) return;
@@ -17,7 +17,15 @@
   B.MAP = B.MAP || {}; if (!B.MAP.steel_struct) B.MAP.steel_struct = { q: /structural steel|fabricat.*steel|steel work.*(truss|shed|built.?up)/i };
   Object.assign(B.LOOKS, {
     water: { n: "Water", c: "#4f8fc0", p: B.PT.glass, g: 0.9, a: 0.55 }, earth: { n: "Earth fill", c: "#8c7356", p: B.PT.soil, g: 0.02 },
-    steel_member: { n: "Structural steel", c: "#5f6b75", p: B.PT.plain, g: 0.45 }, rebar_steel: { n: "Reinforcement", c: "#7a4a2a", p: B.PT.plain, g: 0.4 }
+    steel_member: { n: "Structural steel", c: "#5f6b75", p: B.PT.plain, g: 0.45 }, rebar_steel: { n: "Reinforcement", c: "#7a4a2a", p: B.PT.plain, g: 0.4 },
+    /* mines: overburden dumps, coal, haul roads, slope drainage */
+    ob_grey: { n: "OB dump — grey shale / sandstone", c: "#837c72", p: B.PT.soil, s: 3, g: 0.02 }, ob_dark: { n: "OB dump — dark carbonaceous shale", c: "#5c5750", p: B.PT.soil, s: 3, g: 0.02 },
+    ob_brown: { n: "OB dump — weathered brown", c: "#8a7259", p: B.PT.soil, s: 3, g: 0.02 }, ob_grass: { n: "OB dump — grassed bench", c: "#6f8a46", p: B.PT.grass, s: 2, g: 0.03 },
+    ob_scrub: { n: "OB dump — patchy scrub", c: "#7c7f55", p: B.PT.grass, s: 3, g: 0.03 }, ob_cut: { n: "OB dump — cut-away (see-through)", c: "#8a7f70", p: B.PT.soil, g: 0.02, a: 0.35 },
+    coal: { n: "Coal", c: "#1c1c1e", p: B.PT.stone, g: 0.35 }, haul_road: { n: "Haul road (crushed OB)", c: "#6b655d", p: B.PT.soil, s: 1.5, g: 0.03 },
+    ms_pipe: { n: "MS pipe — black painted", c: "#2b2e31", p: B.PT.plain, g: 0.5 }, ms_galv: { n: "MS — galvanised", c: "#9ea4a8", p: B.PT.plain, g: 0.6 },
+    grout: { n: "Cement grout", c: "#b9b6ae", p: B.PT.concrete, g: 0.05 }, hdpe_black: { n: "HDPE pipe — black", c: "#1f2022", p: B.PT.plain, g: 0.55 },
+    mine_yellow: { n: "Mining machine yellow", c: "#e0a614", p: B.PT.plain, g: 0.45 }, tyre: { n: "Tyre rubber", c: "#1a1a1a", p: B.PT.plain, g: 0.1 }
   });
   function lk(id) { return B.look(B.LOOKS[id] ? id : "concrete"); }
   function V(p, z) { return [p[0] * K, p[1] * K, z * K]; }
@@ -109,7 +117,7 @@
             var fr = frame(a2, b2, q[8] || 0), Bf = q[3], D = q[4], tf = q[5], tw = q[6], col = lk(q[7]);
             obox(M, a2, b2, Bf, tf, fr, 0, D / 2 - tf / 2, col); obox(M, a2, b2, Bf, tf, fr, 0, -(D / 2 - tf / 2), col); obox(M, a2, b2, tw, Math.max(1, D - 2 * tf), fr, 0, 0, col);
           }
-          else if (t === "q") { var p1 = V2(P3(q[1])), p2 = V2(P3(q[2])), p3 = V2(P3(q[3])), p4 = V2(P3(q[4])), cl = lk(q[5]); M.quad(p1, p2, p3, p4, cl); M.quad(p1, p4, p3, p2, cl); M.edge(p1, p2); M.edge(p2, p3); M.edge(p3, p4); M.edge(p4, p1); }
+          else if (t === "q") { var p1 = V2(P3(q[1])), p2 = V2(P3(q[2])), p3 = V2(P3(q[3])), p4 = V2(P3(q[4])), cl = lk(q[5]); M.quad(p1, p2, p3, p4, cl); M.quad(p1, p4, p3, p2, cl); if (!q[6]) { M.edge(p1, p2); M.edge(p2, p3); M.edge(p3, p4); M.edge(p4, p1); } }   /* q[6] = 1: no outline (ground surfaces made of many sheets) */
         } catch (er) { /* a bad part never stops the model */ }
       });
     }

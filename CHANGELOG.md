@@ -3,6 +3,13 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z158
+- New 3D looks for mining work (ob_grey, ob_dark, ob_brown, ob_grass, ob_scrub, ob_cut, coal, haul_road, ms_pipe, ms_galv, grout, hdpe_black, mine_yellow, tyre).
+- dsmodel 'q' sheet: optional 7th value 1 = no outline (terrain made of many sheets).
+- Fog density scales with the orbit distance (uFogK) so 500 m+ sites are not washed out.
+- build3d: no push.apply on the element list (stack overflow on very large models).
+- Scene tour: bim.sceneSec sets seconds between saved scenes (default 3.5).
+
 ## 2026.11.21-z157
 - CAD Quantities dialog: ＋ New estimate (created in place, no tab change) and ＋ New part options; estimate count in the label; chosen part is kept between sends; dialog no longer says 'Make an estimate first' when there are none.
 
