@@ -219,8 +219,10 @@
     if (!window.VideoEncoder || !window.VideoFrame) { U.toast("This browser cannot make the smooth export. Use Chrome or Edge (new version), or Live recording."); return; }
     if (!ed.doc.d.ents.some(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH"; })) { var ar = B.applyAutoCamPath ? B.applyAutoCamPath(ed) : { err: "No route" }; if (ar.err) { U.toast(ar.err); return; } }
     var q = bim(ed).camExpQ || "fhd", W = q === "hd" ? 1280 : 1920, H = q === "hd" ? 720 : 1080, NS = q === "best" ? 6 : q === "fhd" ? 2 : 1, fps = 30;
-    var codecs = W > 1280 ? ["avc1.640028", "avc1.4d0028", "avc1.42e028"] : ["avc1.64001f", "avc1.4d001f", "avc1.42e01f"], vcfg = null;
-    for (var ci = 0; ci < codecs.length && !vcfg; ci++) { var c0 = { codec: codecs[ci], width: W, height: H, bitrate: W > 1280 ? 10e6 : 5e6, framerate: fps, avc: { format: "avc" } }; try { var sp = await VideoEncoder.isConfigSupported(c0); if (sp && sp.supported) vcfg = c0; } catch (e) {} }
+    /* the graphics card's encoder first; if it gives up part-way (it does on some computers), the browser's own encoder takes over from the start */
+    var pickCfg = async function (soft) { var codecs = soft ? (W > 1280 ? ["avc1.42e028", "avc1.42002a", "avc1.4d0028"] : ["avc1.42e01f", "avc1.42001f", "avc1.4d001f"]) : (W > 1280 ? ["avc1.640028", "avc1.4d0028", "avc1.42e028"] : ["avc1.64001f", "avc1.4d001f", "avc1.42e01f"]);
+      for (var ci = 0; ci < codecs.length; ci++) { var c0 = { codec: codecs[ci], width: W, height: H, bitrate: W > 1280 ? 10e6 : 5e6, framerate: fps, avc: { format: "avc" } }; if (soft) c0.hardwareAcceleration = "prefer-software"; try { var sp = await VideoEncoder.isConfigSupported(c0); if (sp && sp.supported) return c0; } catch (e) {} } return null; };
+    var vcfg = await pickCfg(false) || await pickCfg(true), triedSoft = !!(vcfg && vcfg.hardwareAcceleration);
     if (!vcfg) { U.toast("This device cannot encode H.264 video here. Use Live recording."); return; }
     C.v3manualTour = true; v3mode(ed, C, "tour"); var run = C.v3tour; C.v3manualTour = false;
     if (!run || !run.apply) { if (run) v3mode(ed, C, "tour"); U.toast("Make the walkthrough route first (🎬 Walkthrough → Make the route)."); return; }
@@ -232,21 +234,28 @@
       if (mid !== "none" && EP.walkMusic && EP.walkMusic.renderOffline) { msg("Making the music…"); try { audio = await Promise.race([EP.walkMusic.renderOffline(mid, sec, 48000), new Promise(function (res) { setTimeout(function () { res(null); }, 45000); })]); } catch (e) { console.warn("music", e); audio = null; } if (!audio) U.toast("The music could not be made on this device — the video goes on without it."); }
       var acfg = null; if (audio && window.AudioEncoder) { var cands = [{ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }, { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 }];
         for (var ai = 0; ai < cands.length && !acfg; ai++) { try { var as = await AudioEncoder.isConfigSupported(cands[ai]); if (as && as.supported) acfg = cands[ai]; } catch (e) {} } }
-      mux = EP.mp4Mux({ video: { width: W, height: H, fps: fps }, audio: acfg ? { codec: acfg.codec === "opus" ? "opus" : "aac", sampleRate: 48000, channels: 2 } : null });
-      var enc = new VideoEncoder({ output: function (ch, meta) { var buf = new Uint8Array(ch.byteLength); ch.copyTo(buf); mux.addVideo(buf, ch.type === "key", meta && meta.decoderConfig && meta.decoderConfig.description); }, error: function (e) { vErr = e; } });
-      enc.configure(vcfg);
       var smOld = v.smSize; if (q !== "hd" && v.smSize < 4096) v.setSM(4096);
-      var k = 0, lastPrev = 0;
+      var k = 0, lastPrev = 0, enc = null;
+      for (var attempt = 0; attempt < 2; attempt++) {
+      vErr = null; mux = EP.mp4Mux({ video: { width: W, height: H, fps: fps }, audio: acfg ? { codec: acfg.codec === "opus" ? "opus" : "aac", sampleRate: 48000, channels: 2 } : null });
+      enc = new VideoEncoder({ output: function (ch, meta) { var buf = new Uint8Array(ch.byteLength); ch.copyTo(buf); mux.addVideo(buf, ch.type === "key", meta && meta.decoderConfig && meta.decoderConfig.description); }, error: function (e) { vErr = e; } });
+      enc.configure(vcfg);
       for (k = 0; k < N && !stop.s && !vErr; k++) {
         run.apply(Math.min(run.Ttot, k / fps), 1 / fps);
         var r = v.renderImage(W, H, { samples: NS, ss: 1, noUrl: true, video: true, soft: q === "best", bevel: q === "best" });
-        var fr = new VideoFrame(r.canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(fr, { keyFrame: k % (fps * 2) === 0 }); fr.close();
-        while (enc.encodeQueueSize > 3) await new Promise(function (res) { setTimeout(res, 5); });
+        var fr = new VideoFrame(r.canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) }); try { if (enc.state === "configured") enc.encode(fr, { keyFrame: k % (fps * 2) === 0 }); else vErr = vErr || new Error("encoder closed"); } catch (eE) { vErr = vErr || eE; } fr.close(); if (vErr) break;
+        while (enc.state === "configured" && enc.encodeQueueSize > 3) await new Promise(function (res) { setTimeout(res, 5); });
         var now = performance.now(); if (now - lastPrev > 700) { lastPrev = now; var el = (now - t0) / 1000, left = el / (k + 1) * (N - k - 1), im = $("sx-img"), bar = $("sx-bar"); if (im) im.src = r.canvas.toDataURL("image/jpeg", 0.6); if (bar) bar.style.width = ((k + 1) / N * 100).toFixed(1) + "%";
           msg("Picture " + (k + 1) + " of " + N + " (" + Math.round((k + 1) / fps) + " of " + Math.round(sec) + " s of video) · about " + (left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s") + " left"); }
         await new Promise(function (res) { setTimeout(res, 0); });
       }
-      await enc.flush(); enc.close(); if (v.smSize !== smOld) v.setSM(smOld); if (vErr) throw vErr;
+      if (!vErr) { try { await enc.flush(); } catch (eF) { vErr = vErr || eF; } }
+      try { if (enc.state !== "closed") enc.close(); } catch (eC) {}
+      if (!vErr) break;
+      console.warn("video encoder", vErr); var soft = triedSoft ? null : await pickCfg(true); triedSoft = true;
+      if (!soft || stop.s) break; vcfg = soft; t0 = performance.now(); msg("The graphics card's video encoder stopped — starting again with the built-in encoder…"); await new Promise(function (res) { setTimeout(res, 600); });
+      }
+      if (v.smSize !== smOld) v.setSM(smOld); if (vErr) throw new Error("the video encoder of this device failed (" + (vErr.message || vErr) + ")");
       var made = k; if (!made) throw new Error("No pictures made");
       if (acfg && audio) { msg("Adding the music…"); var aenc = new AudioEncoder({ output: function (ch, meta) { var buf = new Uint8Array(ch.byteLength); ch.copyTo(buf); mux.addAudio(buf, meta && meta.decoderConfig && meta.decoderConfig.description); }, error: function (e) { console.warn("audio", e); } });
         aenc.configure(acfg); var L = Math.min(audio.length, Math.ceil(made / fps * 48000)), c0 = audio.getChannelData(0), c1 = audio.numberOfChannels > 1 ? audio.getChannelData(1) : c0, B1 = 4800;
@@ -281,6 +290,7 @@
     if (m === "tour") {
       if (C.v3tour) { if (C.v3tour.restore) C.v3tour.restore(); C.v3tour = null; btn("tour", false); say(""); if (C.v3tourWalk) { C.v3tourWalk = false; v.setWalk(false); } return; }
       if (v.walk) { v.setWalk(false); btn("walk", false); pad.hidden = true; }
+      if (!v.play && (v.movers || []).some(function (mm) { return mm.mv; })) { v.play = true; var pb = root.querySelector("[data-v3t='play']"); if (pb) pb.setAttribute("aria-pressed", "true"); }   /* vehicles drive during the tour */
       var cpE = ed.doc.d.ents.filter(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH" && x.pts && x.pts.length > 1; })[0];
       if (!cpE && !(bim(ed).scenes || []).length && B.applyAutoCamPath && ed.doc.d.ents.filter(function (x) { return x.t === "room"; }).length >= 1) {   /* no route yet: make one through the rooms */
         var ar = B.applyAutoCamPath(ed); if (!ar.err) { U.toast("Walkthrough route made through " + ar.rooms + " rooms (" + (ar.len / 1000).toFixed(0) + " m) — it is on the plan as a dashed line; drag its corners to change it."); cpE = ed.doc.d.ents.filter(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH"; })[0]; } }
