@@ -1356,6 +1356,9 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.uniform1fv(U('uPS'),ps); gl.uniform3fv(U('uPAv'),pa); gl.uniform1fv(U('uPK'),pk); gl.uniform1fv(U('uPJ'),pj);
   gl.bindVertexArray(this.emptyVAO); gl.drawArrays(gl.TRIANGLES,0,3); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
 };
+/* "do this next" that keeps its pace when the tab is in the background (browsers slow timers of hidden tabs to one a second or less;
+   messages between channel ports are not slowed), so a render goes on while the user works in another tab */
+P.soon=(function(){ if(typeof MessageChannel==='undefined') return function(fn){ setTimeout(fn,0); }; const q=[], ch=new MessageChannel(); ch.port1.onmessage=function(){ const f=q.shift(); if(f) try{ f(); }catch(e){ console.error(e); } }; return function(fn){ q.push(fn); ch.port2.postMessage(0); }; })();
 /* Path-traced still: passes are averaged until spp is reached; onProgress(done, total, partialCanvas) after each; returns a Promise */
 P.prototype.renderPT=function(w,h,o){
   o=o||{}; const self=this, gl=this.gl, spp=Math.max(1,Math.min(4096,o.spp||128));
@@ -1380,7 +1383,7 @@ P.prototype.renderPT=function(w,h,o){
       catch(e){ self.cv.width=origW; self.cv.height=origH; return rej(e); }
       if(o.onProgress && (k%8===0||k>=spp)){ show(); if(o.onProgress(k,spp,oc)===false) stop=true; }
       if(k>=spp||stop){ show(); if(o.denoise!==false) P.ptDenoise(ctx,w,h,k); if(self.night && o.glare!==false) P.ptGlare(ctx,w,h); return res({url:oc.toDataURL('image/png'),w:w,h:h,canvas:oc,spp:k}); }
-      setTimeout(step,0);
+      P.soon(step);
     };
     step();
   });

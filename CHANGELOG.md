@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z175
+- View3D.soon (MessageChannel) replaces setTimeout(…, 0) in renderPT and smoothExport: hidden tabs throttle timers, port messages are not throttled.
+
 ## 2026.11.21-z174
 - server/devices.sql device_check: on a multi-device licence, devices unseen for 3 days are removed (logged as expired) when a new device needs a place; takeovers allowed 3 × limit per 24 h. ui-devices wording and history label. The SQL has to be run again in Supabase.
 

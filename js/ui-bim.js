@@ -244,10 +244,10 @@
         run.apply(Math.min(run.Ttot, k / fps), 1 / fps);
         var r = v.renderImage(W, H, { samples: NS, ss: 1, noUrl: true, video: true, soft: q === "best", bevel: q === "best" });
         var fr = new VideoFrame(r.canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) }); try { if (enc.state === "configured") enc.encode(fr, { keyFrame: k % (fps * 2) === 0 }); else vErr = vErr || new Error("encoder closed"); } catch (eE) { vErr = vErr || eE; } fr.close(); if (vErr) break;
-        while (enc.state === "configured" && enc.encodeQueueSize > 3) await new Promise(function (res) { setTimeout(res, 5); });
+        while (enc.state === "configured" && enc.encodeQueueSize > 3) await new Promise(function (res) { B.View3D.soon(res); });
         var now = performance.now(); if (now - lastPrev > 700) { lastPrev = now; var el = (now - t0) / 1000, left = el / (k + 1) * (N - k - 1), im = $("sx-img"), bar = $("sx-bar"); if (im) im.src = r.canvas.toDataURL("image/jpeg", 0.6); if (bar) bar.style.width = ((k + 1) / N * 100).toFixed(1) + "%";
           msg("Picture " + (k + 1) + " of " + N + " (" + Math.round((k + 1) / fps) + " of " + Math.round(sec) + " s of video) · about " + (left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s") + " left"); }
-        await new Promise(function (res) { setTimeout(res, 0); });
+        await new Promise(function (res) { B.View3D.soon(res); });
       }
       if (!vErr) { try { await enc.flush(); } catch (eF) { vErr = vErr || eF; } }
       try { if (enc.state !== "closed") enc.close(); } catch (eC) {}
