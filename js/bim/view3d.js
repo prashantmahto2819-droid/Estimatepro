@@ -915,7 +915,7 @@ P.prototype.setScene=function(sc,keepCam){
 
   /* ground plane */
   if(this.gndBuf) gl.deleteBuffer(this.gndBuf);
-  this.gndBuf=null; this.gndN=0;
+  this.gndBuf=null; this.gndN=0; this.gndRaw=null;
   /* showGround is the user's switch (kept between rebuilds); a scene that draws its own terrain sets noGround */
   this.noGround=!!sc.noGround;
   if(!this.noGround){
@@ -931,7 +931,7 @@ P.prototype.setScene=function(sc,keepCam){
       c[0]+r,c[1]+r,z, 0,0,1, gr,gg,gb,1, 0, gp,gs,gq,
       c[0]-r,c[1]+r,z, 0,0,1, gr,gg,gb,1, 0, gp,gs,gq
     ]);
-    this.gndN=6;
+    this.gndN=6; this.gndRaw=gv;
     this.gndBuf=this.vbo(gl,gv);
     this.vaoGndF=this.makeVAO(gl,this.gndBuf,true);
     this.vaoGndS=this.makeVAO(gl,this.gndBuf,false);
@@ -1127,6 +1127,188 @@ P.prototype._envAlign=function(ev){
       for(let k=0;k<9;k++){ const q=Y[k]*dO; sh[k*3]+=L3[o]*q; sh[k*3+1]+=L3[o+1]*q; sh[k*3+2]+=L3[o+2]*q; } } }
   for(let k=0;k<27;k++) sh[k]*=ev.k;
   ev.rot=rot; ev.sh=sh; ev.sunAz=saz;
+};
+/* ---------- Path-traced Photo Render (V-Ray-like): rays bounce through the model for real indirect light ----------
+   The model's triangles go into a BVH (binned SAH) stored in two float pictures; a full-screen shader traces one path per pixel
+   per pass (sun with a soft disc, sky photograph or sky colours, up to 3 bounces, glass and water), and passes are averaged. */
+const PTVS=`#version 300 es
+precision highp float;
+void main(){ float x=float((gl_VertexID&1)<<2)-1.0, y=float((gl_VertexID&2)<<1)-1.0; gl_Position=vec4(x,y,0.0,1.0); }`;
+const PTFS=`#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uNode, uTri; uniform highp sampler2DArray uMA;
+uniform mat4 uInvVP; uniform vec3 uEye, uSun, uSunCol, uSky, uHor, uGnd; uniform vec2 uRes; uniform int uFrame, uBounce; uniform float uExpo, uSunR;
+uniform float uEnvOn, uEnvRot, uEnvK; uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];
+uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN;   /* light fittings: position + strength, colour */
+out vec4 fragColor;
+uint sd;
+float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
+ivec2 tx(int i){ return ivec2(i%2048,i/2048); }
+vec3 toLin(vec3 c){ return pow(c,vec3(2.2)); }
+vec3 acesF(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+vec3 envLvl(vec3 R,int L){ float u=fract(atan(R.x,R.y)/6.2831853+uEnvRot); float v=clamp(asin(clamp(R.z,-1.0,1.0))/3.14159265+0.5,0.006,0.994);
+  vec4 c=textureLod(uMA,vec3(u,float(L-(L/2)*2)*0.5+v*0.5,float(40+L/2)),0.0); return c.rgb*c.a*8.0; }
+vec3 sky(vec3 R){ if(uEnvOn>0.5) return envLvl(R,0)*uEnvK; vec3 h=toLin(uHor), s=toLin(uSky), g=toLin(uGnd); return (R.z>0.0 ? mix(h,s,pow(clamp(R.z,0.0,1.0),0.45)) : mix(h,g,clamp(-R.z*3.0,0.0,1.0)))*1.1; }
+bool box(vec3 ro, vec3 inv, vec3 a, vec3 b, float tmax, out float tn){ vec3 t0=(a-ro)*inv, t1=(b-ro)*inv, lo=min(t0,t1), hi=max(t0,t1); tn=max(max(lo.x,lo.y),max(lo.z,0.0)); return tn<=min(min(hi.x,hi.y),hi.z) && tn<tmax; }
+/* nearest hit (or any hit, for shadows — glass lets light through) */
+float trace(vec3 ro, vec3 rd, bool anyHit, out int hit){
+  vec3 inv=1.0/max(abs(rd),vec3(1e-9))*sign(rd+vec3(1e-12)); float tb=1e20; hit=-1; int st[40]; int sp=0; st[sp++]=0; float tn;
+  for(int it=0; it<4096 && sp>0; it++){
+    int n=st[--sp]; vec4 A=texelFetch(uNode,tx(n*2),0), B=texelFetch(uNode,tx(n*2+1),0);
+    if(!box(ro,inv,A.xyz,B.xyz,tb,tn)) continue;
+    int cnt=int(B.w), f=int(A.w);
+    if(cnt==0){ st[sp++]=f; st[sp++]=f+1; if(sp>38) sp=38; continue; }
+    for(int k=0;k<8;k++){ if(k>=cnt) break; int t=f+k; vec3 v0=texelFetch(uTri,tx(t*5),0).xyz, e1=texelFetch(uTri,tx(t*5+1),0).xyz, e2=texelFetch(uTri,tx(t*5+2),0).xyz;
+      vec3 p=cross(rd,e2); float det=dot(e1,p); if(abs(det)<1e-12) continue; float id=1.0/det; vec3 s=ro-v0; float u=dot(s,p)*id; if(u<0.0||u>1.0) continue;
+      vec3 q=cross(s,e1); float v=dot(rd,q)*id; if(v<0.0||u+v>1.0) continue; float tt=dot(e2,q)*id; if(tt<=1e-4||tt>=tb) continue;
+      if(anyHit){ float pat=texelFetch(uTri,tx(t*5+3),0).w; if(abs(pat-12.0)<0.5) continue; hit=t; return tt; }
+      tb=tt; hit=t; } }
+  return tb;
+}
+void main(){
+  sd=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u+1u; rnd(); rnd();
+  vec2 ndc=((gl_FragCoord.xy+vec2(rnd(),rnd()))/uRes)*2.0-1.0; vec4 pf=uInvVP*vec4(ndc,1.0,1.0); vec3 ro=uEye, rd=normalize(pf.xyz/pf.w-uEye);
+  vec3 L=vec3(0.0), T=vec3(1.0); vec3 sunC=toLin(uSunCol)*3.0; int b=0;
+  for(int step=0; step<10; step++){
+    int h; float t=trace(ro,rd,false,h);
+    if(h<0){ L+=T*sky(rd); break; }
+    vec3 e1=texelFetch(uTri,tx(h*5+1),0).xyz, e2=texelFetch(uTri,tx(h*5+2),0).xyz; vec4 m=texelFetch(uTri,tx(h*5+3),0), m2=texelFetch(uTri,tx(h*5+4),0);
+    vec3 P=ro+rd*t, N=normalize(cross(e1,e2)); if(dot(N,rd)>0.0) N=-N;
+    int pat=int(m.w+0.5); float gloss=m2.y; vec3 alb=toLin(m.rgb);
+    if(pat==12){ T*=mix(vec3(1.0),alb,0.35)*0.9; ro=P+rd*0.002; continue; }   /* glass: the ray goes on, a little tinted */
+    if(pat==16){ L+=T*alb*2.5; break; }   /* lamp / LED */
+    if(pat==17){ T*=vec3(0.55,0.68,0.72); ro=P+N*0.002; rd=reflect(rd,N); b++; if(b>uBounce) break; continue; }   /* water: mirror */
+    vec2 uv; if(abs(N.z)>0.7) uv=P.xy; else if(abs(N.x)>abs(N.y)) uv=P.yz; else uv=P.xz;
+    if(pat>=40 && pat<56){ int k=pat-40; vec2 tuv=uv/max(uPS[k],0.1); vec4 ta=textureLod(uMA,vec3(tuv,float(8+k)),1.0); vec3 c2=clamp(m.rgb*mix(vec3(1.0),ta.rgb/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0); alb=toLin(c2); gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
+      if(uPJ[k]>0.5){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.008) alb*=0.45; } }
+    else if(pat==6){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.012) alb*=0.4; }   /* tile joints */
+    else if(pat==1){ vec2 q=uv/max(m2.x,0.01); float row=floor(q.y/0.42); q.x+=mod(row,2.0)*0.5; if(fract(q.y/0.42)<0.1||fract(q.x)<0.04) alb*=0.6; }
+    alb=min(alb,vec3(0.92));
+    /* sun, sampled over its disc: soft shadows */
+    float a=rnd()*6.2831853, r=sqrt(rnd())*uSunR; vec3 up=abs(uSun.z)>0.9?vec3(1,0,0):vec3(0,0,1), sx=normalize(cross(uSun,up)), sy=cross(uSun,sx); vec3 Ls=normalize(uSun+sx*cos(a)*r+sy*sin(a)*r);
+    float NL=dot(N,Ls); if(NL>0.0 && uSun.z>-0.05){ int hs; trace(P+N*0.003,Ls,true,hs); if(hs<0) L+=T*alb*sunC*NL; }
+    if(uLN>0){ int li=min(int(rnd()*float(uLN)),uLN-1); vec3 dl=uLP[li].xyz-P; float d2=dot(dl,dl), dd=sqrt(d2); vec3 lw=dl/dd; float nl=dot(N,lw);   /* one fitting, chosen at random, per bounce */
+      if(nl>0.0){ int hl; float tl=trace(P+N*0.003,lw,true,hl); if(hl<0||tl>dd-0.05) L+=T*alb*toLin(uLC[li])*uLP[li].w*nl/(1.0+d2)*float(uLN)*1.6; } }
+    b++; if(b>uBounce) break;
+    /* next bounce: glossy reflection or diffuse */
+    float ps=clamp(0.04+gloss*0.45,0.0,0.6);
+    if(rnd()<ps){ vec3 R=reflect(rd,N); float rough=clamp(1.0-gloss,0.05,1.0); vec3 w=normalize(R+(vec3(rnd(),rnd(),rnd())-0.5)*rough*1.2); if(dot(w,N)<=0.0) w=R; rd=w; T*=vec3(0.9); }
+    else { float u1=rnd(), u2=rnd(), rr=sqrt(u1), ph=6.2831853*u2; vec3 tt=abs(N.z)<0.9?normalize(cross(N,vec3(0,0,1))):normalize(cross(N,vec3(1,0,0))), bb=cross(N,tt);
+      rd=normalize(tt*rr*cos(ph)+bb*rr*sin(ph)+N*sqrt(max(0.0,1.0-u1))); T*=alb; }
+    ro=P+N*0.003;
+    if(b>=2){ float pr=clamp(max(T.r,max(T.g,T.b)),0.05,0.95); if(rnd()>pr) break; T/=pr; }
+  }
+  vec3 c=acesF(L*uExpo); fragColor=vec4(pow(c,vec3(1.0/2.2)),1.0);
+}`;
+function inv4(m){ const a=m, r=new Float32Array(16);
+  const b00=a[0]*a[5]-a[1]*a[4], b01=a[0]*a[6]-a[2]*a[4], b02=a[0]*a[7]-a[3]*a[4], b03=a[1]*a[6]-a[2]*a[5], b04=a[1]*a[7]-a[3]*a[5], b05=a[2]*a[7]-a[3]*a[6],
+        b06=a[8]*a[13]-a[9]*a[12], b07=a[8]*a[14]-a[10]*a[12], b08=a[8]*a[15]-a[11]*a[12], b09=a[9]*a[14]-a[10]*a[13], b10=a[9]*a[15]-a[11]*a[13], b11=a[10]*a[15]-a[11]*a[14];
+  let d=b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06; if(!d) return null; d=1/d;
+  r[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*d; r[1]=(a[2]*b10-a[1]*b11-a[3]*b09)*d; r[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*d; r[3]=(a[10]*b04-a[9]*b05-a[11]*b03)*d;
+  r[4]=(a[6]*b08-a[4]*b11-a[7]*b07)*d; r[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*d; r[6]=(a[14]*b02-a[12]*b05-a[15]*b01)*d; r[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*d;
+  r[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*d; r[9]=(a[1]*b08-a[0]*b10-a[3]*b06)*d; r[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*d; r[11]=(a[9]*b02-a[8]*b04-a[11]*b00)*d;
+  r[12]=(a[5]*b07-a[4]*b09-a[6]*b06)*d; r[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*d; r[14]=(a[13]*b01-a[12]*b03-a[14]*b00)*d; r[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*d; return r; }
+/* BVH of every triangle (opaque, see-through, ground): binned SAH, leaves of up to 8 */
+P.prototype._ptBuild=function(){
+  const srcs=[this.opRaw,this.trRaw,this.gndRaw].filter(Boolean), key=srcs.map(function(a){return a.length;}).join('/');
+  if(this._pt&&this._pt.key===key) return this._pt;
+  let N=0; srcs.forEach(function(a){ N+=a.length/(ST*3)|0; });
+  const V=new Float32Array(N*9), M=new Float32Array(N*8), C=new Float32Array(N*3), BX=new Float32Array(N*6); let t=0;
+  srcs.forEach(function(a){ const n=a.length/(ST*3)|0; for(let i=0;i<n;i++,t++){ const o=i*ST*3;
+    for(let k=0;k<3;k++){ V[t*9+k*3]=a[o+k*ST]; V[t*9+k*3+1]=a[o+k*ST+1]; V[t*9+k*3+2]=a[o+k*ST+2]; }
+    M[t*8]=a[o+6]; M[t*8+1]=a[o+7]; M[t*8+2]=a[o+8]; M[t*8+3]=a[o+11]; M[t*8+4]=a[o+12]; M[t*8+5]=a[o+13]; M[t*8+6]=a[o+9];
+    for(let k=0;k<3;k++){ const x=V[t*9+k], y=V[t*9+3+k], z=V[t*9+6+k]; BX[t*6+k]=Math.min(x,y,z); BX[t*6+3+k]=Math.max(x,y,z); C[t*3+k]=(x+y+z)/3; } } });
+  const idx=new Uint32Array(N); for(let i=0;i<N;i++) idx[i]=i;
+  let nodes=new Float32Array(Math.max(16,N*2)*8), nn=1; const BINS=12;
+  const work=[[0,0,N]];
+  while(work.length){ const w=work.pop(), ni=w[0], s=w[1], e=w[2];
+    let mn=[1e30,1e30,1e30], mx=[-1e30,-1e30,-1e30], cmn=[1e30,1e30,1e30], cmx=[-1e30,-1e30,-1e30];
+    for(let i=s;i<e;i++){ const q=idx[i]; for(let k=0;k<3;k++){ if(BX[q*6+k]<mn[k]) mn[k]=BX[q*6+k]; if(BX[q*6+3+k]>mx[k]) mx[k]=BX[q*6+3+k]; const c=C[q*3+k]; if(c<cmn[k]) cmn[k]=c; if(c>cmx[k]) cmx[k]=c; } }
+    const o=ni*8; nodes[o]=mn[0]; nodes[o+1]=mn[1]; nodes[o+2]=mn[2]; nodes[o+4]=mx[0]; nodes[o+5]=mx[1]; nodes[o+6]=mx[2];
+    const cnt=e-s; let split=-1, axis=-1, best=Infinity;
+    if(cnt>8){ for(let ax=0;ax<3;ax++){ const ext=cmx[ax]-cmn[ax]; if(ext<1e-9) continue; const bc=new Int32Array(BINS), bb=new Float32Array(BINS*6).fill(0); for(let k=0;k<BINS;k++){ bb[k*6]=bb[k*6+1]=bb[k*6+2]=1e30; bb[k*6+3]=bb[k*6+4]=bb[k*6+5]=-1e30; }
+        for(let i=s;i<e;i++){ const q=idx[i]; let bi=Math.min(BINS-1,((C[q*3+ax]-cmn[ax])/ext*BINS)|0); bc[bi]++; for(let k=0;k<3;k++){ if(BX[q*6+k]<bb[bi*6+k]) bb[bi*6+k]=BX[q*6+k]; if(BX[q*6+3+k]>bb[bi*6+3+k]) bb[bi*6+3+k]=BX[q*6+3+k]; } }
+        const area=function(l,h){ const dx=h[0]-l[0], dy=h[1]-l[1], dz=h[2]-l[2]; return dx<0?0:dx*dy+dy*dz+dz*dx; };
+        for(let sp=1;sp<BINS;sp++){ let nl=0,nr=0; const ll=[1e30,1e30,1e30], lh=[-1e30,-1e30,-1e30], rl=[1e30,1e30,1e30], rh=[-1e30,-1e30,-1e30];
+          for(let k=0;k<BINS;k++){ if(!bc[k]) continue; const L=k<sp; if(L) nl+=bc[k]; else nr+=bc[k]; for(let j=0;j<3;j++){ if(L){ ll[j]=Math.min(ll[j],bb[k*6+j]); lh[j]=Math.max(lh[j],bb[k*6+3+j]); } else { rl[j]=Math.min(rl[j],bb[k*6+j]); rh[j]=Math.max(rh[j],bb[k*6+3+j]); } } }
+          if(!nl||!nr) continue; const cost=nl*area(ll,lh)+nr*area(rl,rh); if(cost<best){ best=cost; axis=ax; split=cmn[ax]+ext*sp/BINS; } } } }
+    let mid=-1; if(axis>=0){ let i=s, j=e-1; while(i<=j){ if(C[idx[i]*3+axis]<split) i++; else { const tq=idx[i]; idx[i]=idx[j]; idx[j]=tq; j--; } } mid=i; if(mid===s||mid===e) mid=-1; }
+    if(mid<0 && cnt>8){ mid=(s+e)>>1; }   /* no good split (all centres together): halve */
+    if(mid<0){ nodes[o+3]=s; nodes[o+7]=cnt; continue; }
+    if((nn+2)*8>nodes.length){ const g=new Float32Array(nodes.length*2); g.set(nodes); nodes=g; }
+    const l=nn; nn+=2; nodes[o+3]=l; nodes[o+7]=0; work.push([l,s,mid],[l+1,mid,e]);
+  }
+  /* pictures: nodes (2 texels each), triangles (5 texels each: v0, e1, e2, colour + pattern, size / gloss / alpha) */
+  const gl=this.gl, W=2048, nh=Math.max(1,Math.ceil(nn*2/W)), th=Math.max(1,Math.ceil(N*5/W));
+  const nd=new Float32Array(W*nh*4); nd.set(nodes.subarray(0,nn*8));
+  const td=new Float32Array(W*th*4);
+  for(let i=0;i<N;i++){ const q=idx[i], o=i*20; for(let k=0;k<3;k++){ td[o+k]=V[q*9+k]; td[o+4+k]=V[q*9+3+k]-V[q*9+k]; td[o+8+k]=V[q*9+6+k]-V[q*9+k]; }
+    td[o+12]=M[q*8]; td[o+13]=M[q*8+1]; td[o+14]=M[q*8+2]; td[o+15]=M[q*8+3]; td[o+16]=M[q*8+4]; td[o+17]=M[q*8+5]; td[o+18]=M[q*8+6]; }
+  const mk=function(old,data,h){ if(old) gl.deleteTexture(old); const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,W,h,0,gl.RGBA,gl.FLOAT,data);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST); return tx; };
+  gl.activeTexture(gl.TEXTURE2); const nodeT=mk(this._pt&&this._pt.nodeT,nd,nh), triT=mk(this._pt&&this._pt.triT,td,th); gl.bindTexture(gl.TEXTURE_2D,null); gl.activeTexture(gl.TEXTURE0);
+  this._pt={key:key,nodeT:nodeT,triT:triT,n:N,nodes:nn}; return this._pt;
+};
+/* light clean-up of the leftover grain: an edge-keeping (bilateral) filter, gentler the more passes were taken */
+P.ptDenoise=function(ctx,w,h,spp){
+  const im=ctx.getImageData(0,0,w,h), a=im.data, o=new Uint8ClampedArray(a.length), sig=Math.max(6,48/Math.sqrt(Math.max(1,spp/16))), k2=1/(2*sig*sig), R=spp>=512?1:2;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const c=(y*w+x)*4; let sr=0,sg=0,sb=0,sw=0;
+    for(let j=-R;j<=R;j++){ const yy=y+j; if(yy<0||yy>=h) continue; for(let i=-R;i<=R;i++){ const xx=x+i; if(xx<0||xx>=w) continue; const q=(yy*w+xx)*4, dr=a[q]-a[c], dg=a[q+1]-a[c+1], db=a[q+2]-a[c+2];
+      const wt=Math.exp(-(dr*dr+dg*dg+db*db)*k2-(i*i+j*j)*0.35); sr+=a[q]*wt; sg+=a[q+1]*wt; sb+=a[q+2]*wt; sw+=wt; } }
+    o[c]=sr/sw; o[c+1]=sg/sw; o[c+2]=sb/sw; o[c+3]=255; }
+  im.data.set(o); ctx.putImageData(im,0,0);
+};
+/* one path-traced pass into the current framebuffer (w × h) */
+P.prototype._ptPass=function(w,h,frame,bounces){
+  const gl=this.gl, pt=this._ptBuild(); if(!this.ptp){ this.ptp=this.prog(gl,PTVS,PTFS); this.ptp.u2={}; }
+  const p=this.ptp, U=function(n){ if(!(n in p.u2)) p.u2[n]=gl.getUniformLocation(p,n); return p.u2[n]; };
+  const m=this.mats(), iv=inv4(m.vp), lt=this.light(), sd=this.sunDir(), B=EP.bim, PH=B&&B.PH, self0n=!!this.night;
+  gl.useProgram(p); gl.viewport(0,0,w,h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,pt.nodeT); gl.uniform1i(U('uNode'),2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,pt.triT); gl.uniform1i(U('uTri'),3);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1); gl.activeTexture(gl.TEXTURE0);
+  gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
+  gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
+  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
+  gl.uniform1f(U('uExpo'),(this._ptExpo||1)*(this.expo||1)*(this.walk?1.3:0.85));
+  { const L=(this.lightsOn===false?[]:(this.lights||[])), e=m.eye, near=L.map(function(l){ return {l:l,d:(l[0]-e[0])*(l[0]-e[0])+(l[1]-e[1])*(l[1]-e[1])+(l[2]-e[2])*(l[2]-e[2])}; }).sort(function(a,b){ return a.d-b.d; }).slice(0,16);
+    const lp=new Float32Array(64), lc=new Float32Array(48); near.forEach(function(x,i){ lp[i*4]=x.l[0]; lp[i*4+1]=x.l[1]; lp[i*4+2]=x.l[2]; lp[i*4+3]=(x.l[3]==null?1:x.l[3])*(self0n?1.0:0.6); const c=x.l[4]||[1,0.9,0.72]; lc[i*3]=c[0]; lc[i*3+1]=c[1]; lc[i*3+2]=c[2]; });
+    gl.uniform4fv(U('uLP'),lp); gl.uniform3fv(U('uLC'),lc); gl.uniform1i(U('uLN'),near.length); }
+  const ev=this.hdri&&!this.night&&this._env&&this._env.ready&&this._env.id===this.hdri?this._env:null;
+  gl.uniform1f(U('uEnvOn'),ev?1:0); if(ev){ gl.uniform1f(U('uEnvRot'),ev.rot); gl.uniform1f(U('uEnvK'),ev.k); }
+  const ps=new Float32Array(16), pa=new Float32Array(48), pk=new Float32Array(16), pj=new Float32Array(16);
+  for(let k=0;k<16;k++){ ps[k]=PH&&PH.scale[k]||2; pk[k]=PH&&PH.str[k]!=null?PH.str[k]:1; pj[k]=PH&&PH.jn[k]?1:0; const a=PH&&PH.avg[k]||[0.5,0.5,0.5]; pa[k*3]=a[0]; pa[k*3+1]=a[1]; pa[k*3+2]=a[2]; }
+  gl.uniform1fv(U('uPS'),ps); gl.uniform3fv(U('uPAv'),pa); gl.uniform1fv(U('uPK'),pk); gl.uniform1fv(U('uPJ'),pj);
+  gl.bindVertexArray(this.emptyVAO); gl.drawArrays(gl.TRIANGLES,0,3); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
+};
+/* Path-traced still: passes are averaged until spp is reached; onProgress(done, total, partialCanvas) after each; returns a Promise */
+P.prototype.renderPT=function(w,h,o){
+  o=o||{}; const self=this, gl=this.gl, spp=Math.max(1,Math.min(4096,o.spp||128));
+  if(this.ortho_) return Promise.reject(new Error('Path tracing needs a perspective view (not Parallel).'));
+  if(!gl.getExtension('EXT_color_buffer_float') && !o.force){ /* not needed (we read back 8-bit), checked only to warn very old devices */ }
+  const maxT=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096; if(w>maxT||h>maxT) return Promise.reject(new Error('Too large for this graphics card'));
+  const origW=this.cv.width, origH=this.cv.height; this._ptBuild();
+  /* automatic exposure, like a camera: a small, quick picture first; a dark room gets more exposure */
+  this._ptExpo=1; if(o.autoExpo!==false){ try{ const pw=96, ph=60, pb=new Uint8Array(pw*ph*4); this.cv.width=pw; this.cv.height=ph; let sum=0, n=0;
+      for(let it=0;it<2;it++){ let ac=0; for(let f=0;f<3;f++){ this._ptPass(pw,ph,9000+it*7+f,2); gl.readPixels(0,0,pw,ph,gl.RGBA,gl.UNSIGNED_BYTE,pb); for(let i=0;i<pb.length;i+=4) ac+=0.2126*pb[i]+0.7152*pb[i+1]+0.0722*pb[i+2]; }
+        const mean=ac/(pw*ph*3)/255; sum=mean; n++; const lin=Math.pow(Math.max(mean,0.004),2.2), tgt=Math.pow(0.42,2.2); this._ptExpo*=Math.max(0.6,Math.min(24,Math.pow(tgt/lin,0.85))); }
+      this.cv.width=origW; this.cv.height=origH; }catch(eA){ this._ptExpo=1; this.cv.width=origW; this.cv.height=origH; } }
+  const acc=new Float32Array(w*h*4), px=new Uint8Array(w*h*4), oc=document.createElement('canvas'); oc.width=w; oc.height=h; const ctx=oc.getContext('2d'), id=ctx.createImageData(w,h);
+  let k=0, stop=false;
+  const show=function(){ for(let y=0;y<h;y++){ const s=(h-1-y)*w*4, d=y*w*4; for(let x=0;x<w*4;x+=4){ id.data[d+x]=acc[s+x]/k; id.data[d+x+1]=acc[s+x+1]/k; id.data[d+x+2]=acc[s+x+2]/k; id.data[d+x+3]=255; } } ctx.putImageData(id,0,0); };
+  return new Promise(function(res,rej){
+    const step=function(){
+      if(self.dead) return rej(new Error('closed'));
+      try{ self.cv.width=w; self.cv.height=h; const t0=performance.now(); let n=0;
+        do { self._ptPass(w,h,k,o.bounces||3); gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px); for(let i=0;i<px.length;i++) acc[i]+=px[i]; k++; n++; } while(k<spp && performance.now()-t0<120 && !stop);
+        self.cv.width=origW; self.cv.height=origH; self.dirty=true; }
+      catch(e){ self.cv.width=origW; self.cv.height=origH; return rej(e); }
+      if(o.onProgress && (k%8===0||k>=spp)){ show(); if(o.onProgress(k,spp,oc)===false) stop=true; }
+      if(k>=spp||stop){ show(); if(o.denoise!==false) P.ptDenoise(ctx,w,h,k); return res({url:oc.toDataURL('image/png'),w:w,h:h,canvas:oc,spp:k}); }
+      setTimeout(step,0);
+    };
+    step();
+  });
 };
 /* orthographic light VP for shadow map */
 P.prototype.lightVP=function(){

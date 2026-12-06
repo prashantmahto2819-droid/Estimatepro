@@ -125,6 +125,9 @@
             paint_texture: ["grey_plaster_02", 2.0, 0.6], paint_texture_grey: ["grey_plaster_02", 2.0, 0.6], paint_texture_rustic: ["grey_plaster_02", 1.5, 0.9], paint_micro_concrete: ["concrete_floor", 3.0, 0.5],
             ips: ["concrete_floor", 3.0, 0.7], concrete_micro: ["concrete_floor", 3.0, 0.6], kota: ["grey_cartago_01", 1.5, 0.8, 1], tile_marble_look: ["marble_01", 2.4, 1, 1], marble_italian: ["marble_01", 1.6],
             tile_terracotta: ["patterned_terracotta_tiling", 1.5], stone_cladding: ["large_sandstone_blocks", 2.2], tile_elevation_stone: ["large_sandstone_blocks", 1.6],
+            tile_vitrified: ["marble_01", 2.4, 0.12, 1], tile_gvt_800: ["marble_01", 2.4, 0.15, 1], tile_gvt_1200: ["marble_01", 2.4, 0.15, 1], tile_onyx_look: ["marble_01", 1.8, 0.4, 1],
+            tile_matt_grey: ["concrete_floor", 2.4, 0.45, 1], tile_concrete_look: ["concrete_floor", 2.4, 0.6, 1], tile_parking: ["concrete_floor", 1.2, 0.6, 1], tile_stone_look_out: ["grey_cartago_01", 1.5, 0.8, 1],
+            sandstone_beige: ["red_sandstone_tiles", 2.0, 0.9], sandstone_pink: ["red_sandstone_tiles", 2.0, 0.9], sandstone_red: ["red_sandstone_tiles", 2.0, 0.9], stone_jaisalmer: ["red_sandstone_tiles", 2.0, 0.8],
             foliage: ["leafy_grass", 1.5], deco_leaf: ["leafy_grass", 1.5], deco_leaf_dark: ["leafy_grass", 1.5], deco_leaf_light: ["leafy_grass", 1.5], deco_lawn: ["leafy_grass", 3.5], grass: ["leafy_grass", 3.5] }
   };
   B.PH = { on: true, slots: {}, id: [], scale: [], str: [], jn: [], avg: [], n: 0, want: {}, ready: {}, busy: {}, fail: {} };

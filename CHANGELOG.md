@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z163
+- Path tracer (view3d): _ptBuild binned-SAH BVH (leaves ≤ 8) over opaque + see-through + ground triangles into RGBA32F pictures (nodes 2 texels, triangles 5 texels); PTFS traces per pixel: camera jitter, sun NEE over a 1.3° disc with shadow rays (glass passes light), one random fitting per bounce (NEE), HDRI/sky on miss, diffuse cosine or glossy lobe, glass pass-through, water mirror, lamps emissive, photo materials and tile/brick joints, Russian roulette; ACES output. renderPT: async progressive passes (≈120 ms slices), auto exposure probe, onProgress preview, stop; ptDenoise bilateral at the end.
+- Render dialog: Quality (Path traced / Photo fast), Passes 64–1024, live progress with time left, Stop.
+- Photo materials: vitrified / GVT / onyx-look (marble grain, joints), matt / concrete-look / parking tiles (concrete, joints), outdoor stone-look tiles, sandstone (red_sandstone_tiles).
+
 ## 2026.11.21-z162
 - wood_light photo material: oak_veneer_02 (fine_grained_wood is not on Poly Haven). All other picture ids and the 4 HDRIs checked on the live route.
 
