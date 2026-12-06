@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z154
+- 3D Tour along a camera path: wide-angle lens (bim.camFov, default 110° across; the height follows the screen shape so phones see wide too), slower default speed 0.9 m/s, and a slow look-round (bim.camTurn s, default 9) with a slight downward tilt in every room the path goes through (bim.camRooms, on by default; stair rooms skipped).
+- Rolling shutters on the path roll up during the tour (shown rolled up in 3D when open ≥ 60).
+- CAMPATH command: Lens (Normal / Wide / Extra wide) and Rooms (Look round / Walk through) options.
+
 ## 2026.11.21-z153
 - GPS Photos (camera) kept 90 days instead of 45: ui-gcam KEEP = 90 (auto-delete cut-off, days-left badges, warning), tab title and help text.
 

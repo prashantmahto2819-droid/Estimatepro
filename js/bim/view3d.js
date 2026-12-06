@@ -895,7 +895,7 @@ P.prototype.mats=function(){
   const asp=w/h||1;
   if(this.walk&&this.we){   /* first person: look from the eye along yaw / look-pitch */
     const d=this.walkDir(), nW=0.12, fW=Math.max(600,this.dist*100);
-    return{vp:mul(look(e,[e[0]+d[0],e[1]+d[1],e[2]+d[2]],[0,0,1]),persp(this.walkFov||1.15,asp,nW,fW)),eye:e,near:nW,far:fW};
+    return{vp:mul(look(e,[e[0]+d[0],e[1]+d[1],e[2]+d[2]],[0,0,1]),persp(this.walkFovAt(asp),asp,nW,fW)),eye:e,near:nW,far:fW};
   }
   const V=look(e,this.t,[0,0,1]);
   const n=this.dist*0.04, f=this.dist*100;   /* a nearer near plane wastes depth precision: thin layers (a shutter 18 mm in front of its carcass) then flicker on 16-bit depth buffers */
@@ -1647,7 +1647,7 @@ P.prototype._skyTex=function(src){
 P.prototype._skyU=function(m){
   const gl=this.gl, kp=this.kp; if(!kp._sk){ kp._sk={}; 'uCR uCU uCF uKind uRot uDrift uPicA uPic uLinS'.split(' ').forEach(function(n){ kp._sk[n]=gl.getUniformLocation(kp,n); }); }
   const L=kp._sk, e=m.eye, asp=this.cv.width/this.cv.height||1;
-  let f, fov=this.fov; if(this.walk&&this.we){ f=this.walkDir(); fov=this.walkFov||1.15; } else f=nrm(sub(this.t,e));
+  let f, fov=this.fov; if(this.walk&&this.we){ f=this.walkDir(); fov=this.walkFovAt(asp); } else f=nrm(sub(this.t,e));
   let r=cross(f,[0,0,1]); if(Math.hypot(r[0],r[1],r[2])<1e-5) r=[Math.cos(this.yaw||0),Math.sin(this.yaw||0),0]; r=nrm(r); const up=nrm(cross(r,f)), tn=Math.tan(fov/2);
   gl.uniform3f(L.uCR,r[0]*tn*asp,r[1]*tn*asp,r[2]*tn*asp); gl.uniform3f(L.uCU,up[0]*tn,up[1]*tn,up[2]*tn); gl.uniform3f(L.uCF,f[0],f[1],f[2]);
   let kind=this.night?0:(this.skyKind|0), t=null;
@@ -1722,6 +1722,8 @@ P.prototype._drawCuts=function(vp,eye,sunD){
 };
 
 /* ---------- walk-through (first person) ---------- */
+/* walk lens: walkHfov is the width the view should take in (radians); the height follows from the screen shape, so a tall phone screen still sees the room wide */
+P.prototype.walkFovAt=function(asp){ if(this.walkHfov) return Math.max(0.6,Math.min(1.9,2*Math.atan(Math.tan(this.walkHfov/2)/(asp||1)))); return this.walkFov||1.15; };
 P.prototype.walkDir=function(){ const y=this.yaw, p=this.wpitch||0, cp=Math.cos(p); return[-Math.sin(y)*cp, Math.cos(y)*cp, Math.sin(p)]; };
 /* on: enter at eye height above floorZ (metres), at pos [x,y] or where the orbit camera looks; off: back to the orbit view */
 P.prototype.setWalk=function(on,floorZ,pos){

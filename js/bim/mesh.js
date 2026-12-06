@@ -120,6 +120,7 @@
     // door leaf (closed), set back toward the swing side
     var side = o.flip ? -1 : 1, off = G.mul(n, side * (th / 2 - 25)), la = G.add(G.add(A, G.mul(u, fw)), off), lb = G.add(G.sub(Bp, G.mul(u, fw)), off), leafCol = o.kind === "sliding" ? glass : byMat(d, "door", o.mat || "flush", o.look, o.col);
     var zlo = z0 + 2, zhi = z0 + zt - fw, HH = zhi - zlo;
+    if (o.kind === "shutter" && +o.open >= 60) { boxAlong(M, la, lb, 140, zhi - 160, zhi, leafCol); return; }   /* rolled up: only the drum at the top shows */
     if (o.kind === "shutter") { boxAlong(M, la, lb, 30, zlo, zhi, leafCol); for (var sz = zlo + 80; sz < zhi - 40; sz += 120) boxAlong(M, la, lb, 40, sz, sz + 12, leafCol); boxAlong(M, la, lb, 140, zhi - 160, zhi, leafCol); return; }
     function leafShape(p0, p1) {
       var ul = G.norm(G.sub(p1, p0)), Lw = G.dist(p0, p1), st = o.style || "";
