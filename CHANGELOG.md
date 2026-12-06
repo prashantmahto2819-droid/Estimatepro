@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z162
+- wood_light photo material: oak_veneer_02 (fine_grained_wood is not on Poly Haven). All other picture ids and the 4 HDRIs checked on the live route.
+
 ## 2026.11.21-z161
 - HDRI environment: worker route /api/hdri/<id> (1k .hdr, edge-cached); P.parseHDR (RLE RGBE); _envBuild: sun found (brightest pixel) and clipped, 512×256 working copy, 3 blurred copies, packed RGBM into stack layers 40–41; _envAlign turns it to the drawing's sun and computes SH9 irradiance; photoShade uses shIrr for sky light and envHDR (roughness-blended) for reflections; glass/water reflect it; sky pass shows it as a panorama. B.HDRIS list; 🌤 Sky button cycles, saved in bim.hdri.
 - Photo materials: 16 slots (stack now 42 layers), roughness map in the colour layer's alpha (per-pixel gloss), tile joints over photo (uPJ), many more looks mapped (oak/walnut/laminate/kota/marble-look/terracotta/plaster/texture paint/IPS/roof tiles/bark/leaves).

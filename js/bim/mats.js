@@ -120,7 +120,7 @@
            8: ["box_profile_metal_sheet", 2.0], 9: ["clay_roof_tiles", 2.0], 10: ["leafy_grass", 3.5], 13: ["marble_01", 1.6], 14: ["interlocking_concrete_pavers", 1.6], 15: ["dirt", 3.0] },
     look: { asphalt: ["asphalt_02", 4.0], deco_asphalt: ["asphalt_02", 4.0], gravel: ["gravel", 2.0], haul_road: ["gravel_floor_02", 3.0],
             wood_dark: ["walnut_veneer", 1.2], veneer_walnut: ["walnut_veneer", 1.2], laminate_walnut: ["walnut_veneer", 1.2], wood_floor_walnut: ["walnut_veneer", 1.6],
-            veneer_oak: ["oak_veneer_01", 1.2], wood_floor_oak: ["oak_veneer_01", 1.6], tile_wood_plank: ["laminate_floor", 2.0], wood_light: ["fine_grained_wood", 1.2],
+            veneer_oak: ["oak_veneer_01", 1.2], wood_floor_oak: ["oak_veneer_01", 1.6], tile_wood_plank: ["laminate_floor", 2.0], wood_light: ["oak_veneer_02", 1.2],
             bark: ["bark_brown_02", 1.5], deco_trunk: ["bark_brown_02", 1.5], plaster: ["grey_plaster", 2.5, 0.8],
             paint_texture: ["grey_plaster_02", 2.0, 0.6], paint_texture_grey: ["grey_plaster_02", 2.0, 0.6], paint_texture_rustic: ["grey_plaster_02", 1.5, 0.9], paint_micro_concrete: ["concrete_floor", 3.0, 0.5],
             ips: ["concrete_floor", 3.0, 0.7], concrete_micro: ["concrete_floor", 3.0, 0.6], kota: ["grey_cartago_01", 1.5, 0.8, 1], tile_marble_look: ["marble_01", 2.4, 1, 1], marble_italian: ["marble_01", 1.6],
