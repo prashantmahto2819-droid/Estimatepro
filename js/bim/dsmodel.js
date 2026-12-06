@@ -22,6 +22,7 @@
     ob_grey: { n: "OB dump — grey shale / sandstone", c: "#837c72", p: B.PT.soil, s: 3, g: 0.02 }, ob_dark: { n: "OB dump — dark carbonaceous shale", c: "#5c5750", p: B.PT.soil, s: 3, g: 0.02 },
     ob_brown: { n: "OB dump — weathered brown", c: "#8a7259", p: B.PT.soil, s: 3, g: 0.02 }, ob_grass: { n: "OB dump — grassed bench", c: "#6f8a46", p: B.PT.grass, s: 2, g: 0.03 },
     ob_scrub: { n: "OB dump — patchy scrub", c: "#7c7f55", p: B.PT.grass, s: 3, g: 0.03 }, ob_cut: { n: "OB dump — cut-away (see-through)", c: "#8a7f70", p: B.PT.soil, g: 0.02, a: 0.35 },
+    ob_wash: { n: "OB dump — rain-wash channel (sandy)", c: "#cdb994", p: B.PT.soil, s: 2, g: 0.02 }, ob_rock: { n: "OB — boulder (grey sandstone)", c: "#b3b0a6", p: B.PT.soil, s: 1, g: 0.04 },
     coal: { n: "Coal", c: "#1c1c1e", p: B.PT.stone, g: 0.35 }, haul_road: { n: "Haul road (crushed OB)", c: "#6b655d", p: B.PT.soil, s: 1.5, g: 0.03 },
     ms_pipe: { n: "MS pipe — black painted", c: "#2b2e31", p: B.PT.plain, g: 0.5 }, ms_galv: { n: "MS — galvanised", c: "#9ea4a8", p: B.PT.plain, g: 0.6 },
     grout: { n: "Cement grout", c: "#b9b6ae", p: B.PT.concrete, g: 0.05 }, hdpe_black: { n: "HDPE pipe — black", c: "#1f2022", p: B.PT.plain, g: 0.55 },

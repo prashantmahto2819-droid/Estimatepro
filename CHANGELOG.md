@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z169
+- The user's own material pictures (bim.texs, patterns 20–27): sampled in the path tracer (uTx0…7 on units 4–11, turn / shift uTxR); triplanar blend on faces not square to an axis and broad value-noise variation on big ground pictures (raster and path tracer); helper txS.
+- renderImage (Photo): automatic exposure from a 128 × 72 probe (two passes, mean → 0.47, factor 0.5–1.7, this._autoE; not for night or video frames).
+- dsmodel looks: ob_wash (rain-wash channel), ob_rock (boulder).
+
 ## 2026.11.21-z168
 - Photo materials on near-level faces without tile joints: broad value-noise variation (11 m and 53 m, ±16 %, scaled by the picture strength) in the raster and the path tracer — large grounds are not one flat colour.
 - Path tracer haze strength 0.55 (was 0.85).

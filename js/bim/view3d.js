@@ -106,6 +106,7 @@ float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<4;i++){v+=a*vn(p);p*=2.0;a*=0.5;}return v;}
+vec3 txS(int i, vec2 q){ if(i==0) return texture(uTx0,q).rgb; if(i==1) return texture(uTx1,q).rgb; if(i==2) return texture(uTx2,q).rgb; if(i==3) return texture(uTx3,q).rgb; if(i==4) return texture(uTx4,q).rgb; if(i==5) return texture(uTx5,q).rgb; if(i==6) return texture(uTx6,q).rgb; return texture(uTx7,q).rgb; }
 
 /* bond pattern */
 float jm(float x){return fract(x)-0.5;}
@@ -292,7 +293,10 @@ void main(){
     N=normalize((Ta*nm.x+Ba*nm.y)*0.85*uPK[k]+N*max(nm.z,0.25));
     if(uPJ[k]>0.5){ vec2 aa=fwidth(uv)*1.3; vec2 e=0.5-abs(fract(uv)-0.5); vec2 m=smoothstep(vec2(0.008)-aa,vec2(0.008)+aa,e); float far=clamp(max(aa.x,aa.y)*2.2,0.0,1.0); float g=mix(min(m.x,m.y),0.97,far); col=mix(col*0.6,col,g); }   /* tile joints at the tile size */
   }
-  if(pi>=20 && pi<28){ vec3 tr=uTxR[min(pi-20,7)]; float tc=cos(tr.x), ts=sin(tr.x); vec2 tq=uv+tr.yz; uv=vec2(tq.x*tc-tq.y*ts,tq.x*ts+tq.y*tc); vec3 t; if(pi==20) t=texture(uTx0,uv).rgb; else if(pi==21) t=texture(uTx1,uv).rgb; else if(pi==22) t=texture(uTx2,uv).rgb; else if(pi==23) t=texture(uTx3,uv).rgb; else if(pi==24) t=texture(uTx4,uv).rgb; else if(pi==25) t=texture(uTx5,uv).rgb; else if(pi==26) t=texture(uTx6,uv).rgb; else t=texture(uTx7,uv).rgb; col=t; }
+  if(pi>=20 && pi<28){ int ti=pi-20; vec3 tr=uTxR[min(ti,7)]; float tc=cos(tr.x), ts=sin(tr.x); vec2 tq=uv+tr.yz; uv=vec2(tq.x*tc-tq.y*ts,tq.x*ts+tq.y*tc); vec3 t=txS(ti,uv);
+    vec3 aT=abs(N); if(max(aT.x,max(aT.y,aT.z))<0.97){ vec3 bw=pow(aT,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); float sc=1.0/max(sz,0.01); t=txS(ti,vP.yz*sc)*bw.x+txS(ti,vP.xz*sc)*bw.y+txS(ti,vP.xy*sc)*bw.z; }   /* slopes: laid from three sides, no patchwork */
+    if(aT.z>0.45 && sz>1.5) t*=0.84+0.32*(0.6*vn(vP.xy/11.0)+0.4*vn(vP.xy/53.0+vec2(7.3,2.1)));   /* big ground pictures: broad lighter and darker areas hide the repeat */
+    col=t; }
 
   /* style override: 1=colors(flat), 2=white model */
   if(uStyle>1.5) col=vec3(0.92);
@@ -1160,7 +1164,8 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uNode, uTri; uniform highp sampler2DArray uMA;
 uniform mat4 uInvVP; uniform vec3 uEye, uSun, uSunCol, uSky, uHor, uGnd; uniform vec2 uRes; uniform int uFrame, uBounce; uniform float uExpo, uSunR;
 uniform float uEnvOn, uEnvRot, uEnvK; uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];
-uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel, uAper, uFogK;   /* light fittings: position + strength, colour */
+uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel, uAper, uFogK;
+uniform sampler2D uTx0,uTx1,uTx2,uTx3,uTx4,uTx5,uTx6,uTx7; uniform vec3 uTxR[8];   /* light fittings: position + strength, colour */
 out vec4 fragColor;
 uint sd;
 float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
@@ -1169,6 +1174,7 @@ vec3 toLin(vec3 c){ return pow(c,vec3(2.2)); }
 float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 vec3 acesF(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+vec3 txS(int i, vec2 q){ if(i==0) return textureLod(uTx0,q,1.0).rgb; if(i==1) return textureLod(uTx1,q,1.0).rgb; if(i==2) return textureLod(uTx2,q,1.0).rgb; if(i==3) return textureLod(uTx3,q,1.0).rgb; if(i==4) return textureLod(uTx4,q,1.0).rgb; if(i==5) return textureLod(uTx5,q,1.0).rgb; if(i==6) return textureLod(uTx6,q,1.0).rgb; return textureLod(uTx7,q,1.0).rgb; }
 vec3 envLvl(vec3 R,int L){ float u=fract(atan(R.x,R.y)/6.2831853+uEnvRot); float v=clamp(asin(clamp(R.z,-1.0,1.0))/3.14159265+0.5,0.006,0.994);
   vec4 c=textureLod(uMA,vec3(u,float(L-(L/2)*2)*0.5+v*0.5,float(40+L/2)),0.0); return c.rgb*c.a*8.0; }
 vec3 sky(vec3 R){ if(uEnvOn>0.5) return envLvl(R,0)*uEnvK; vec3 h=toLin(uHor), s=toLin(uSky), g=toLin(uGnd); return (R.z>0.0 ? mix(h,s,pow(clamp(R.z,0.0,1.0),0.45)) : mix(h,g,clamp(-R.z*3.0,0.0,1.0)))*1.1; }
@@ -1225,6 +1231,10 @@ void main(){
       vec3 aN=abs(N); if(max(aN.x,max(aN.y,aN.z))<0.97){ vec3 bw=pow(aN,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); float sc=1.0/max(uPS[k],0.1); ta=textureLod(uMA,vec3(P.yz*sc,float(8+k)),1.0)*bw.x+textureLod(uMA,vec3(P.xz*sc,float(8+k)),1.0)*bw.y+textureLod(uMA,vec3(P.xy*sc,float(8+k)),1.0)*bw.z; } vec3 c2=clamp(m.rgb*mix(vec3(1.0),ta.rgb/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0); alb=toLin(c2); gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
       if(uPJ[k]>0.5){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.008) alb*=0.45; }
       else if(abs(N.z)>0.45){ float mv=0.84+0.32*(0.6*vn(P.xy/11.0)+0.4*vn(P.xy/53.0+vec2(7.3,2.1))); alb*=mix(1.0,mv*mv,uPK[k]); } }
+    else if(pat>=20 && pat<28){ int ti=pat-20; float sc=1.0/max(m2.x,0.01); vec3 tr=uTxR[ti]; float tc=cos(tr.x), ts=sin(tr.x); vec2 tq=uv*sc+tr.yz; vec3 tcol=txS(ti,vec2(tq.x*tc-tq.y*ts,tq.x*ts+tq.y*tc));   /* the user's own picture */
+      vec3 aT=abs(N); if(max(aT.x,max(aT.y,aT.z))<0.97){ vec3 bw=pow(aT,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); tcol=txS(ti,P.yz*sc)*bw.x+txS(ti,P.xz*sc)*bw.y+txS(ti,P.xy*sc)*bw.z; }
+      if(aT.z>0.45 && m2.x>1.5) tcol*=0.84+0.32*(0.6*vn(P.xy/11.0)+0.4*vn(P.xy/53.0+vec2(7.3,2.1)));
+      alb=toLin(clamp(tcol,0.0,1.0)); }
     else if(pat==6){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.012) alb*=0.4; }   /* tile joints */
     else if(pat==1){ vec2 q=uv/max(m2.x,0.01); float row=floor(q.y/0.42); q.x+=mod(row,2.0)*0.5; if(fract(q.y/0.42)<0.1||fract(q.x)<0.04) alb*=0.6; }
     alb=min(alb,vec3(0.92));
@@ -1324,7 +1334,9 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.useProgram(p); gl.viewport(0,0,w,h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,pt.nodeT); gl.uniform1i(U('uNode'),2);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,pt.triT); gl.uniform1i(U('uTri'),3);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1); gl.activeTexture(gl.TEXTURE0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1);
+  { const TS=(EP.bim.TEXSLOTS||[]), TR=EP.bim.TEXR||[], fr=new Float32Array(24), tt=[]; for(let i=0;i<8;i++) tt.push(TS[i]?this._matTex(TS[i]):this._matTex(null)); for(let i=0;i<8;i++){ const t=tt[i]; gl.activeTexture(gl.TEXTURE4+i); gl.bindTexture(gl.TEXTURE_2D,t.tex||this._matTex(null).tex); gl.uniform1i(U('uTx'+i),4+i); const r=TR[i]||[0,0,0]; fr[i*3]=r[0]; fr[i*3+1]=r[1]; fr[i*3+2]=r[2]; } gl.uniform3fv(U('uTxR'),fr); }
+  gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
   gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
   gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uAper'),this._ptAper||0); { const fr=Math.max(120,this.walk?120:(this.dist||120),(this.R||0)*1.2); gl.uniform1f(U('uFogK'),!this.fog?0:0.00004*Math.pow(120/fr,2)); } gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
@@ -1603,7 +1615,7 @@ P.prototype.render=function(pick){
   gl.uniform1i(u.uK,this.kern);
   if(u.uLinear) gl.uniform1i(u.uLinear,this.linear?1:0);
   { const ph=this.photo!==false && this.style<0.5 && !this.linear; if(!this._phLoc) this._phLoc={p:gl.getUniformLocation(this.mp,'uPhoto'),e:gl.getUniformLocation(this.mp,'uExpo'),s:gl.getUniformLocation(this.mp,'uMA'),m:gl.getUniformLocation(this.mp,'uSOm'),d:gl.getUniformLocation(this.mp,'uSOd'),b:gl.getUniformLocation(this.mp,'uSOb'),n:gl.getUniformLocation(this.mp,'uSOn')};
-    const PL=this._phLoc; gl.uniform1f(PL.p,ph?1:0); gl.uniform1f(PL.e,(this.expo||1)*(this.walk?1.3:0.85)*(this.night?1.4:1.0)); if(ph) gl.uniform1f(u.uHead,this.walk?(this.night?0.18:0.28):0.0);   /* Photo: a soft walker's lamp only, daylight and fittings do the rest */
+    const PL=this._phLoc; gl.uniform1f(PL.p,ph?1:0); gl.uniform1f(PL.e,(this.expo||1)*(this._autoE||1)*(this.walk?1.3:0.85)*(this.night?1.4:1.0)); if(ph) gl.uniform1f(u.uHead,this.walk?(this.night?0.18:0.28):0.0);   /* Photo: a soft walker's lamp only, daylight and fittings do the rest */
     const so=ph?this._soCur:null; if(ph) this._photoLoad();
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(PL.s,1);
     { const PH=EP.bim&&EP.bim.PH; if(!this._psLoc) this._psLoc={s:gl.getUniformLocation(this.mp,'uPS'),a:gl.getUniformLocation(this.mp,'uPAv'),k:gl.getUniformLocation(this.mp,'uPK'),j:gl.getUniformLocation(this.mp,'uPJ')}; const ps=new Float32Array(16), pa=new Float32Array(48), pk=new Float32Array(16), pj=new Float32Array(16);
@@ -1854,6 +1866,11 @@ P.prototype.renderImage=function(w,h,o){
   const origW=this.cv.width, origH=this.cv.height;
   this.cv.width=iw; this.cv.height=ih;
 
+  /* automatic exposure for the still, like a camera: a quick small picture first — a sunlit open site is taken a little darker, a dim room a little brighter */
+  this._autoE=1; if(phR && !o.video && o.autoExpo!==false && !this.night){ try{ const pw=128, ph2=72, pb=new Uint8Array(pw*ph2*4); this.cv.width=pw; this.cv.height=ph2; this.ensurePP(pw,ph2);
+      for(let it=0;it<2;it++){ this.render(false); gl.readPixels(0,0,pw,ph2,gl.RGBA,gl.UNSIGNED_BYTE,pb); let ac=0; for(let i=0;i<pb.length;i+=4) ac+=0.2126*pb[i]+0.7152*pb[i+1]+0.0722*pb[i+2];
+        const mean=ac/(pw*ph2)/255, k=Math.pow(Math.pow(0.47,2.2)/Math.pow(Math.max(mean,0.02),2.2),0.75); this._autoE=Math.max(0.5,Math.min(1.7,this._autoE*k)); }
+    }catch(eA){ this._autoE=1; } this.cv.width=iw; this.cv.height=ih; }
   this.ensurePP(iw,ih);
   const pixels=new Uint8Array(iw*ih*4);
   const NS=phR?Math.max(1,Math.min(64,o.samples||24)):1;
@@ -1889,7 +1906,7 @@ P.prototype.renderImage=function(w,h,o){
   this.ssao=origSSAO;
   this.linear=origLinear;
   this.edges=origEdges;
-  this._edge=false;
+  this._edge=false; this._autoE=1;
   this.dirty=true;
 
   return {url:o.noUrl?null:fc.toDataURL('image/png'), w:w, h:h, ss:ss, canvas:fc};
