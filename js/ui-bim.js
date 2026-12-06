@@ -212,6 +212,53 @@
   /* 3D extras: walk-through and point-to-point measuring */
   /* the tour has ended while recording: let the music fade out over the last picture, then save the video */
   function recEnd(ed, C) { var rq = C.v3rec; if (!rq || !rq.auto) return; if (!rq.mus) { v3mode(ed, C, "rec"); return; } rq.mus.stop(2.2); rq.mus = null; var kr = setInterval(function () { if (C.v3) C.v3.dirty = true; }, 33); setTimeout(function () { clearInterval(kr); if (C.v3rec === rq) v3mode(ed, C, "rec"); }, 2400); }
+  /* Smooth export: the walk is stepped 1/30 s at a time; every picture is made with the still-render path (no frame is ever dropped
+     however slow the device), encoded with WebCodecs (H.264), the music worked out offline (AAC or Opus) and both put in an MP4 */
+  async function smoothExport(ed, C) {
+    var v = C.v3; if (!v) return;
+    if (!window.VideoEncoder || !window.VideoFrame) { U.toast("This browser cannot make the smooth export. Use Chrome or Edge (new version), or Live recording."); return; }
+    if (!ed.doc.d.ents.some(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH"; })) { var ar = B.applyAutoCamPath ? B.applyAutoCamPath(ed) : { err: "No route" }; if (ar.err) { U.toast(ar.err); return; } }
+    var q = bim(ed).camExpQ || "fhd", W = q === "hd" ? 1280 : 1920, H = q === "hd" ? 720 : 1080, NS = q === "best" ? 6 : q === "fhd" ? 2 : 1, fps = 30;
+    var codecs = W > 1280 ? ["avc1.640028", "avc1.4d0028", "avc1.42e028"] : ["avc1.64001f", "avc1.4d001f", "avc1.42e01f"], vcfg = null;
+    for (var ci = 0; ci < codecs.length && !vcfg; ci++) { var c0 = { codec: codecs[ci], width: W, height: H, bitrate: W > 1280 ? 10e6 : 5e6, framerate: fps, avc: { format: "avc" } }; try { var sp = await VideoEncoder.isConfigSupported(c0); if (sp && sp.supported) vcfg = c0; } catch (e) {} }
+    if (!vcfg) { U.toast("This device cannot encode H.264 video here. Use Live recording."); return; }
+    C.v3manualTour = true; v3mode(ed, C, "tour"); var run = C.v3tour; C.v3manualTour = false;
+    if (!run || !run.apply) { if (run) v3mode(ed, C, "tour"); U.toast("Make the walkthrough route first (🎬 Walkthrough → Make the route)."); return; }
+    var N = Math.ceil(run.Ttot * fps) + fps, sec = N / fps, mid = bim(ed).camMusic || "calm", stop = { s: false }, t0 = performance.now();
+    var dlg = CAD.ui.dialog("<h3>🎞 Smooth export</h3><p class='muted small' id='sx-msg'>Getting ready…</p><img id='sx-img' alt='Picture being made' style='width:100%;border-radius:6px;background:#000;aspect-ratio:16/9'><div style='height:8px;background:var(--line);border-radius:4px;margin-top:8px'><div id='sx-bar' style='height:8px;width:0;background:var(--pri,#0b5);border-radius:4px'></div></div><div class='row' style='justify-content:flex-end;gap:8px;margin-top:8px'><button type='button' class='btn sec sm' data-sx='stop'>Stop and save what is made</button></div>", function (b) { if (b.dataset.sx === "stop") stop.s = true; });
+    var $ = function (id) { return dlg.querySelector("#" + id); }, msg = function (t) { var m = $("sx-msg"); if (m) m.textContent = t; };
+    var mux = null, vErr = null, audio = null;
+    try {
+      if (mid !== "none" && EP.walkMusic && EP.walkMusic.renderOffline) { msg("Making the music…"); try { audio = await EP.walkMusic.renderOffline(mid, sec, 48000); } catch (e) { console.warn("music", e); audio = null; } }
+      var acfg = null; if (audio && window.AudioEncoder) { var cands = [{ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }, { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 }];
+        for (var ai = 0; ai < cands.length && !acfg; ai++) { try { var as = await AudioEncoder.isConfigSupported(cands[ai]); if (as && as.supported) acfg = cands[ai]; } catch (e) {} } }
+      mux = EP.mp4Mux({ video: { width: W, height: H, fps: fps }, audio: acfg ? { codec: acfg.codec === "opus" ? "opus" : "aac", sampleRate: 48000, channels: 2 } : null });
+      var enc = new VideoEncoder({ output: function (ch, meta) { var buf = new Uint8Array(ch.byteLength); ch.copyTo(buf); mux.addVideo(buf, ch.type === "key", meta && meta.decoderConfig && meta.decoderConfig.description); }, error: function (e) { vErr = e; } });
+      enc.configure(vcfg);
+      var smOld = v.smSize; if (q !== "hd" && v.smSize < 4096) v.setSM(4096);
+      var k = 0, lastPrev = 0;
+      for (k = 0; k < N && !stop.s && !vErr; k++) {
+        run.apply(Math.min(run.Ttot, k / fps), 1 / fps);
+        var r = v.renderImage(W, H, { samples: NS, ss: 1, noUrl: true, video: true, soft: q === "best", bevel: q === "best" });
+        var fr = new VideoFrame(r.canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(fr, { keyFrame: k % (fps * 2) === 0 }); fr.close();
+        while (enc.encodeQueueSize > 3) await new Promise(function (res) { setTimeout(res, 5); });
+        var now = performance.now(); if (now - lastPrev > 700) { lastPrev = now; var el = (now - t0) / 1000, left = el / (k + 1) * (N - k - 1), im = $("sx-img"), bar = $("sx-bar"); if (im) im.src = r.canvas.toDataURL("image/jpeg", 0.6); if (bar) bar.style.width = ((k + 1) / N * 100).toFixed(1) + "%";
+          msg("Picture " + (k + 1) + " of " + N + " (" + Math.round((k + 1) / fps) + " of " + Math.round(sec) + " s of video) · about " + (left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s") + " left"); }
+        await new Promise(function (res) { setTimeout(res, 0); });
+      }
+      await enc.flush(); enc.close(); if (v.smSize !== smOld) v.setSM(smOld); if (vErr) throw vErr;
+      var made = k; if (!made) throw new Error("No pictures made");
+      if (acfg && audio) { msg("Adding the music…"); var aenc = new AudioEncoder({ output: function (ch, meta) { var buf = new Uint8Array(ch.byteLength); ch.copyTo(buf); mux.addAudio(buf, meta && meta.decoderConfig && meta.decoderConfig.description); }, error: function (e) { console.warn("audio", e); } });
+        aenc.configure(acfg); var L = Math.min(audio.length, Math.ceil(made / fps * 48000)), c0 = audio.getChannelData(0), c1 = audio.numberOfChannels > 1 ? audio.getChannelData(1) : c0, B1 = 4800;
+        if (made < N) { var fl = Math.min(L, 48000 * 1.5); for (var fi = 0; fi < fl; fi++) { var gk = fi / fl; c0[L - fl + fi] *= 1 - gk; if (c1 !== c0) c1[L - fl + fi] *= 1 - gk; } }
+        for (var p0 = 0; p0 < L; p0 += B1) { var n = Math.min(B1, L - p0), pl = new Float32Array(n * 2); pl.set(c0.subarray(p0, p0 + n), 0); pl.set(c1.subarray(p0, p0 + n), n);
+          var ad = new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(p0 / 48 * 1000), data: pl }); aenc.encode(ad); ad.close(); }
+        await aenc.flush(); aenc.close(); }
+      msg("Saving the video…"); var blob = mux.finish(), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((ed.doc.d.name || "model").replace(/[^\w\- ]+/g, "") || "model") + "-walkthrough.mp4"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+      U.toast("Video saved: " + Math.round(made / fps) + " s, " + (blob.size / 1e6).toFixed(0) + " MB, made in " + Math.round((performance.now() - t0) / 60000) + " min" + (audio && !acfg ? " (this browser could not add the music)" : "")); CAD.ui.closeDialog();
+    } catch (er) { console.error(er); msg("Couldn't make the video: " + (er && er.message)); U.toast("Couldn't make the video: " + (er && er.message)); }
+    finally { if (run.finish) run.finish(); v.dirty = true; }
+  }
   function v3mode(ed, C, m) {
     var v = C.v3, root = C.root.querySelector(".cad-3d"), msg = root.querySelector(".v3-msg"), pad = root.querySelector(".v3-pad"), ov = root.querySelector(".v3-ov");
     var say = function (t) { msg.hidden = !t; msg.textContent = t || ""; }, btn = function (k, on) { var b = root.querySelector("[data-v3m='" + k + "']"); if (b) b.setAttribute("aria-pressed", String(!!on)); };
@@ -259,11 +306,18 @@
           runW.restore = function () { if (!opened.length) return; opened.forEach(function (x) { if (x[1] == null) delete x[0].open; else x[0].open = x[1]; }); opened = []; build3d(ed, C); };
           if (opened.length) build3d(ed, C);
           say("Walking the camera path — " + tot.toFixed(1) + " m at " + spd + " m/s" + (stops.length ? ", looking round " + stops.length + " rooms" : "") + ", about " + Math.round(Ttot) + " s" + (zProf ? ", climbing the stairs it crosses" : "") + ". Press Tour again to stop. Use ● Record with it to make a video.");
+          runW.Ttot = Ttot;
+          /* one moment of the walk: where the camera is and where it looks at tS seconds (dtW = time since the last picture) — the live tour and the frame-by-frame export both use it */
+          runW.apply = function (tS, dtW) {
+            var sg = segs[0]; for (var gi = 0; gi < segs.length && segs[gi].t0 <= tS; gi++) sg = segs[gi]; var dW = sg.stop ? sg.d0 : Math.min(tot, sg.d0 + (tS - sg.t0) * spd), fS = sg.stop ? Math.max(0, Math.min(1, (tS - sg.t0) / SW)) : 0; if (sg.stop && sg.stop.base == null) sg.stop.base = v.yaw; var pW = at(dW), qW = at(dW + 1.5), ty = LK3 && Math.hypot(LK3[0] - pW[0], LK3[1] - pW[1]) > 0.3 ? Math.atan2(-(LK3[0] - pW[0]), LK3[1] - pW[1]) : Math.hypot(qW[0] - pW[0], qW[1] - pW[1]) > 0.05 ? Math.atan2(-(qW[0] - pW[0]), qW[1] - pW[1]) : v.yaw; if (sg.stop) ty = sg.stop.base + 2 * Math.PI * fS * fS * (3 - 2 * fS); var dy2 = ty - v.yaw; while (dy2 > Math.PI) dy2 -= 2 * Math.PI; while (dy2 < -Math.PI) dy2 += 2 * Math.PI;
+            zCam += (zAt(dW) - zCam) * (1 - Math.exp(-dtW * 7)); v.we = [pW[0], pW[1], zCam + eyeW]; runW.z = zCam; v.yaw += dy2 * (1 - Math.exp(-dtW * 5)); v.wpitch = sg.stop ? -0.14 * Math.sin(Math.PI * fS) : 0; v.dirty = true;
+          };
+          runW.finish = function () { if (runW.restore) runW.restore(); C.v3tour = null; C.v3tourWalk = false; v.setWalk(false); btn("tour", false); };
+          if (C.v3manualTour) { C.v3manualTour = false; return; }   /* the smooth export drives it picture by picture */
           (function stepW() {
             if (C.v3tour !== runW || !C.v3 || C.v3.dead) return;
-            var tS = (performance.now() - Tw) / 1000, sg = segs[0]; for (var gi = 0; gi < segs.length && segs[gi].t0 <= tS; gi++) sg = segs[gi]; var dW = sg.stop ? sg.d0 : Math.min(tot, sg.d0 + (tS - sg.t0) * spd), fS = sg.stop ? Math.max(0, Math.min(1, (tS - sg.t0) / SW)) : 0; if (sg.stop && sg.stop.base == null) sg.stop.base = v.yaw; var pW = at(dW), qW = at(dW + 1.5), ty = LK3 && Math.hypot(LK3[0] - pW[0], LK3[1] - pW[1]) > 0.3 ? Math.atan2(-(LK3[0] - pW[0]), LK3[1] - pW[1]) : Math.hypot(qW[0] - pW[0], qW[1] - pW[1]) > 0.05 ? Math.atan2(-(qW[0] - pW[0]), qW[1] - pW[1]) : v.yaw; if (sg.stop) ty = sg.stop.base + 2 * Math.PI * fS * fS * (3 - 2 * fS); var dy2 = ty - v.yaw; while (dy2 > Math.PI) dy2 -= 2 * Math.PI; while (dy2 < -Math.PI) dy2 += 2 * Math.PI;
-            var nowW = performance.now(), dtW = Math.min(0.2, (nowW - (runW.t || nowW)) / 1000); runW.t = nowW; zCam += (zAt(dW) - zCam) * (1 - Math.exp(-dtW * 7)); v.we = [pW[0], pW[1], zCam + eyeW]; runW.z = zCam; v.yaw += dy2 * (1 - Math.exp(-dtW * 5)); v.wpitch = sg.stop ? -0.14 * Math.sin(Math.PI * fS) : 0; v.dirty = true;
-            if (tS >= Ttot) { if (runW.restore) runW.restore(); C.v3tour = null; C.v3tourWalk = false; v.setWalk(false); btn("tour", false); say("Tour finished."); recEnd(ed, C); return; }
+            var tS = (performance.now() - Tw) / 1000, nowW = performance.now(), dtW = Math.min(0.2, (nowW - (runW.t || nowW)) / 1000); runW.t = nowW; runW.apply(tS, dtW);
+            if (tS >= Ttot) { runW.finish(); say("Tour finished."); recEnd(ed, C); return; }
             requestAnimationFrame(stepW);
           })();
           return;
@@ -290,10 +344,11 @@
       var mus = C.v3musicNow || null; C.v3musicNow = null;   /* music started by "Record walkthrough" */
       var types = mus ? ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] : ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.4d0028", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"], mt = types.filter(function (x) { return MediaRecorder.isTypeSupported(x); })[0];
       if (!mt) { if (mus) mus.stop(0); U.toast("This browser cannot record video."); return; }
-      /* the video is always 1920 × 1080: a panel of odd or changing size made broken, squeezed videos (and baseline H.264 cannot take full HD) */ v.recWH = [1920, 1080]; cv.style.objectFit = "contain"; cv.style.background = "#000"; v.resize();
-      var recDone = function () { if (mus) mus.stop(1.5); v.recWH = null; cv.style.objectFit = ""; cv.style.background = ""; try { v.resize(); } catch (e3) {} };
+      /* the video is always 1920 × 1080 (Lite: 1280 × 720): a panel of odd or changing size made broken, squeezed videos (and baseline H.264 cannot take full HD) */ var lite = !!bim(ed).camLite, liteOld = lite ? { sm: v.smSize, rf: v.reflect, ls: v.lampShadow, la: v.lampShadowAll, ra: v.reflAll } : null; v.recWH = lite ? [1280, 720] : [1920, 1080];
+      if (lite) { v.reflect = false; v.reflAll = false; v.lampShadow = false; v.lampShadowAll = false; if (v.smSize > 1024) v.setSM(1024); } cv.style.objectFit = "contain"; cv.style.background = "#000"; v.resize();
+      var recDone = function () { if (mus) mus.stop(1.5); if (liteOld) { v.reflect = liteOld.rf; v.reflAll = liteOld.ra; v.lampShadow = liteOld.ls; v.lampShadowAll = liteOld.la; if (v.smSize !== liteOld.sm) v.setSM(liteOld.sm); } v.recWH = null; cv.style.objectFit = ""; cv.style.background = ""; try { v.resize(); } catch (e3) {} };
       var vs = cv.captureStream(30), st0 = mus && mus.stream ? new MediaStream(vs.getVideoTracks().concat(mus.stream.getAudioTracks())) : vs;
-      var chunks = [], mr = new MediaRecorder(st0, { mimeType: mt, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192000 });
+      var chunks = [], mr = new MediaRecorder(st0, { mimeType: mt, videoBitsPerSecond: lite ? 6e6 : 12e6, audioBitsPerSecond: 192000 });
       mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
       mr.onstop = function () { var blob = new Blob(chunks, { type: mt }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((ed.doc.d.name || "model").replace(/[^\w\- ]+/g, "") || "model") + "-3d." + (mt.indexOf("mp4") >= 0 ? "mp4" : "webm"); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); U.toast("Video saved (" + (blob.size / 1e6).toFixed(1) + " MB)."); };
       mr.start(500); C.v3rec = { mr: mr, auto: true, done: recDone, mus: mus }; btn("rec", true); var keep = setInterval(function () { if (!C.v3rec || !C.v3 || C.v3.dead) { clearInterval(keep); return; } C.v3.dirty = true; }, 33);
@@ -423,8 +478,14 @@
         "<div class='muted small' style='margin-top:6px'>In each room</div><div class='row' style='gap:4px;flex-wrap:wrap'>" + (b.camRooms === false ? chip("v3wturn", 0, 0, "Walk through") : chip("v3wturn", 0, 1, "Walk through")) + chip("v3wturn", 6, b.camRooms === false ? -1 : turn, "Look round 6 s") + chip("v3wturn", 9, b.camRooms === false ? -1 : turn, "9 s") + chip("v3wturn", 14, b.camRooms === false ? -1 : turn, "14 s") + "</div>" +
         "<label style='margin-top:6px'>Music for the video<select class='in small' data-v3wmus='1'><option value='none'" + (mus === "none" ? " selected" : "") + ">No music</option>" + ML.map(function (x) { return "<option value='" + esc(x[0]) + "'" + (mus === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select></label>" +
         "<div class='row' style='gap:6px;flex-wrap:wrap'><button type='button' class='btn ghost sm' data-v3wlisten='1'>" + (C.musPrev ? "■ Stop" : "▶ Listen") + "</button><button type='button' class='btn ghost sm' data-v3wmadd='1'>＋ Add my music (MP3…)</button>" + (/^f/.test(mus) ? "<button type='button' class='btn ghost sm' data-v3wmdel='" + esc(mus) + "'>Remove this music</button>" : "") + "<input type='file' accept='audio/*' data-v3wmfile='1' hidden></div>" +
-        "<div class='row' style='gap:6px;flex-wrap:wrap;margin-top:8px'><button type='button' class='btn sec sm' data-v3m='tour'>▶ Play walkthrough</button><button type='button' class='btn pri sm' data-v3wrec='1'>⏺ Record video" + (mus !== "none" ? " with music" : "") + "</button></div>" +
-        "<p class='muted small' style='margin:6px 0 0'>The video is Full HD (1920 × 1080) and saves itself when the walk ends. Keep this window in front while it records.</p>";
+        "<div class='muted small' style='margin-top:8px'>Make the video</div>" +
+        "<div class='row' style='gap:6px;flex-wrap:wrap'><button type='button' class='btn sec sm' data-v3m='tour'>▶ Play walkthrough</button></div>" +
+        "<div style='border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px'><b class='small'>1. Live recording</b> <span class='muted small'>— made while the walk plays (minutes)</span><div class='row' style='gap:4px;flex-wrap:wrap;margin-top:4px'>" + chip("v3wlite", 0, b.camLite ? 1 : 0, "Normal (Full HD)") + chip("v3wlite", 1, b.camLite ? 1 : 0, "Lite — weak PC (HD 720p, lighter)") + "</div>" +
+        "<button type='button' class='btn pri sm' style='margin-top:6px' data-v3wrec='1'>⏺ Record live" + (mus !== "none" ? " with music" : "") + "</button></div>" +
+        "<div style='border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px'><b class='small'>2. Smooth export</b> <span class='muted small'>— every picture made one by one, then joined: always smooth, any PC (takes longer)</span><div class='row' style='gap:4px;flex-wrap:wrap;margin-top:4px'>" +
+        [["hd", "HD 720p — quick"], ["fhd", "Full HD — good"], ["best", "Full HD — best (soft shadows, rounded edges)"]].map(function (q) { var cq = b.camExpQ || "fhd"; return "<button type='button' class='btn " + (cq === q[0] ? "pri" : "ghost") + " sm' data-v3wexq='" + q[0] + "'>" + q[1] + "</button>"; }).join("") + "</div>" +
+        "<button type='button' class='btn pri sm' style='margin-top:6px' data-v3wexp='1'>🎞 Smooth export (MP4" + (mus !== "none" ? " with music" : "") + ")</button></div>" +
+        "<p class='muted small' style='margin:6px 0 0'>Both save an MP4 / video file when done. For the live one keep this window in front; the smooth export can be stopped at any time and keeps what is made.</p>";
     }
     if (C.v3pop === "scenes") {
       var L = b.scenes || [];
@@ -620,6 +681,9 @@
       if (ds.v3wmadd) { var mf = C.root.querySelector("[data-v3wmfile]"); if (mf) { mf.value = ""; mf.click(); } return; }
       if (ds.v3wmdel) { EP.walkMusic.del(ds.v3wmdel).then(function () { return EP.walkMusic.list(); }).then(function (l) { C.musList = l; setBim(ed, function (x) { x.camMusic = "calm"; }, "Walkthrough"); showPop(ed, C); }); return; }
       if (ds.v3wlisten) { if (C.musPrev) { C.musPrev.stop(0.6); C.musPrev = null; showPop(ed, C); return; } var idL = bim(ed).camMusic || "calm"; if (idL === "none") { U.toast("Choose a music first"); return; } EP.walkMusic.start(idL).then(function (mm) { if (!mm) { U.toast("Couldn't play that music"); return; } C.musPrev = mm; showPop(ed, C); setTimeout(function () { if (C.musPrev === mm) { mm.stop(1.5); C.musPrev = null; if (C.v3pop === "walk") showPop(ed, C); } }, 20000); }); return; }
+      if (ds.v3wlite != null) { setBim(ed, function (x) { x.camLite = ds.v3wlite === "1"; }, "Walkthrough"); showPop(ed, C); return; }
+      if (ds.v3wexq) { setBim(ed, function (x) { x.camExpQ = ds.v3wexq; }, "Walkthrough"); showPop(ed, C); return; }
+      if (ds.v3wexp && C.v3) { if (C.musPrev) { C.musPrev.stop(0.3); C.musPrev = null; } if (C.v3rec) v3mode(ed, C, "rec"); if (C.v3tour) v3mode(ed, C, "tour"); C.v3pop = null; showPop(ed, C); smoothExport(ed, C); return; }
       if (ds.v3wrec && C.v3) { if (C.musPrev) { C.musPrev.stop(0.3); C.musPrev = null; } if (C.v3rec) v3mode(ed, C, "rec"); if (C.v3tour) v3mode(ed, C, "tour"); var idR = bim(ed).camMusic || "calm"; C.v3pop = null; showPop(ed, C);
         (idR === "none" || !EP.walkMusic ? Promise.resolve(null) : EP.walkMusic.start(idR).catch(function () { return null; })).then(function (mm) { C.v3musicNow = mm; v3mode(ed, C, "rec"); if (!C.v3rec) { if (mm) mm.stop(0); return; } setTimeout(function () { v3mode(ed, C, "tour"); }, 700); }); return; }
       if (ds.v3pop && C.v3) { C.v3pop = C.v3pop === ds.v3pop ? null : ds.v3pop; if (C.v3pop !== "paint") C.v3paintClr = false; showPop(ed, C); paintCursor(C); return; }

@@ -3,6 +3,13 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z167
+- Tour: the per-moment camera state is runW.apply(tS, dt) (live loop and export share it); runW.finish; C.v3manualTour starts a tour without the live loop.
+- Smooth export (ui-bim smoothExport): tour stepped at 1/30 s, each picture by renderImage (video: true keeps the shadow map, noUrl), WebCodecs VideoEncoder H.264 (High → Main → Baseline), music by EP.walkMusic.renderOffline (OfflineAudioContext) → AudioEncoder AAC, else Opus; bim/mp4mux.js writes the MP4 (ftyp, mdat, moov; avc1/avcC, mp4a/esds or Opus/dOps; co64). Progress dialog with preview, time left, Stop (keeps what is made, music faded). Qualities hd / fhd / best (camExpQ).
+- Live recording Lite (camLite): 1280 × 720, 6 Mbps, reflections and lamp shadows off, shadow map 1024; restored afterwards.
+- Photo materials: triplanar blend on faces that are not square to an axis (raster and path tracer) — no patchwork on terrain, dumps, sloping roofs.
+- Path tracer: distance haze on the first hit (same uFogK as the live view).
+
 ## 2026.11.21-z166
 - bim/autocam.js: B.autoCamPath — route through all rooms: connections from doors / openings (rooms either side) and room edges with no wall (open plan); main door chosen by room name and road side; BFS tree per level, visited with turn-backs, ending at the stair room; rooms open only to the outside reached by walking round the footprint; stairs climbed tread by tread (approached round the flights), then the floor above. B.applyAutoCamPath saves it (camLvl, camStairs, camAuto). Tour climbs only the route's stairs, only upwards, when auto.
 - 3D 🎬 Walkthrough panel: make / redraw the route, speed presets (0.5 / 0.7 / 0.9 / 1.2 m/s), lens, look-round time, music; suggestion to make a route when a drawing with rooms is opened in 3D; Tour makes one if there is none; planner Build makes one.

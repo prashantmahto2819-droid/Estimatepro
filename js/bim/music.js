@@ -26,7 +26,7 @@
     bright: { bpm: 92, prog: [[48, 60, 64, 67, 72], [45, 57, 60, 64, 69], [41, 57, 60, 65, 69], [43, 55, 59, 62, 67]], arp: [2, 3, 4, 3, 2, 3, 4, 3], pad: 0.07, piano: 0.17, bass: 0.12, bright: 2600 }
   };
   function impulse(ctx, sec, decay) { var n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (var c = 0; c < 2; c++) { var d = b.getChannelData(c); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); } return b; }
-  function composer(ctx, out, id) {
+  function composer(ctx, out, id, until) {
     var P = PIECES[id] || PIECES.calm, beat = 60 / P.bpm, bar = beat * 4, t0 = ctx.currentTime + 0.15, k = 0, alive = true;
     var rev = ctx.createConvolver(); rev.buffer = impulse(ctx, 3.2, 2.6); var wet = ctx.createGain(); wet.gain.value = 0.42; rev.connect(wet); wet.connect(out);
     var dry = ctx.createGain(); dry.gain.value = 0.8; dry.connect(out); var bus = ctx.createGain(); bus.connect(dry); bus.connect(rev);
@@ -35,13 +35,22 @@
     function piano(f, t, g) { [[1, 1], [2, 0.35], [3, 0.12]].forEach(function (h) { var o = ctx.createOscillator(), a = ctx.createGain(); o.type = "sine"; o.frequency.value = f * h[0]; var gg = g * h[1];
       a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(gg, t + 0.008); a.gain.exponentialRampToValueAtTime(Math.max(1e-4, gg * 0.25), t + 0.6); a.gain.exponentialRampToValueAtTime(1e-4, t + 2.6 / h[0]); o.connect(a); a.connect(bus); o.start(t); o.stop(t + 2.8); }); }
     function bass(f, t, d, g) { var o = ctx.createOscillator(), a = ctx.createGain(); o.type = "sine"; o.frequency.value = f; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.05); a.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(a); a.connect(bus); o.start(t); o.stop(t + d + 0.1); }
-    function schedule() { if (!alive) return; while (t0 + k * bar < ctx.currentTime + 1.2) { var t = t0 + k * bar, ch = P.prog[k % P.prog.length], vary = Math.floor(k / P.prog.length) % 2;
+    function schedule() { if (!alive) return; while (t0 + k * bar < (until || ctx.currentTime + 1.2)) { var t = t0 + k * bar, ch = P.prog[k % P.prog.length], vary = Math.floor(k / P.prog.length) % 2;
         ch.slice(1).forEach(function (n) { pad(NOTE(n), t, bar, P.pad / 4); }); bass(NOTE(ch[0] - 12), t, bar * 0.9, P.bass); if (P.bpm > 80) bass(NOTE(ch[0] - 12), t + bar / 2, bar * 0.45, P.bass * 0.7);
         P.arp.forEach(function (ix, i) { if (ix < 0) return; var n = ch[Math.min(ch.length - 1, ix)] + (vary && i === 7 ? 12 : 0) + 12; piano(NOTE(n), t + i * beat / 2 + (Math.random() - 0.5) * 0.012, P.piano * (i % 4 === 0 ? 1 : 0.75)); });
         k++; } }
-    schedule(); var iv = setInterval(schedule, 250); return { stop: function () { alive = false; clearInterval(iv); } };
+    schedule(); if (until) return { stop: function () {} }; var iv = setInterval(schedule, 250); return { stop: function () { alive = false; clearInterval(iv); } };
   }
 
+  /* the whole piece, sec seconds long with a fade in and out, worked out at once (for the frame-by-frame video export) */
+  M.renderOffline = function (id, sec, rate) {
+    if (!id || id === "none" || !window.OfflineAudioContext) return Promise.resolve(null); rate = rate || 48000;
+    var ctx = new OfflineAudioContext(2, Math.ceil(sec * rate), rate), master = ctx.createGain(), comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    var fo = Math.min(3, sec / 4); master.gain.setValueAtTime(0, 0); master.gain.linearRampToValueAtTime(0.9, Math.min(2, sec / 4)); master.gain.setValueAtTime(0.9, Math.max(0, sec - fo)); master.gain.linearRampToValueAtTime(0, sec);
+    var go = function () { return ctx.startRendering(); };
+    if (PIECES[id]) { composer(ctx, master, id, sec); return go(); }
+    return M.get(id).then(function (rec) { if (!rec || !rec.blob) return null; return rec.blob.arrayBuffer().then(function (ab) { return ctx.decodeAudioData(ab); }).then(function (buf) { var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(master); src.start(0); return go(); }); });
+  };
   M.start = function (id) {
     if (!id || id === "none") return Promise.resolve(null);
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return Promise.resolve(null);

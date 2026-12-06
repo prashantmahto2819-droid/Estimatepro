@@ -279,7 +279,11 @@ void main(){
   }
 
   if(pi>=40 && pi<56){   /* photo material: real picture (CC0, Poly Haven) tinted to the chosen colour, with its bump and roughness */
-    int k=pi-40; vec2 tuv=uv*max(sz,0.01)/max(uPS[k],0.1); vec4 ta=texture(uMA,vec3(tuv,float(8+k))); vec3 t=ta.rgb;
+    int k=pi-40; vec2 tuv=uv*max(sz,0.01)/max(uPS[k],0.1); vec4 ta=texture(uMA,vec3(tuv,float(8+k)));
+    vec3 aN=abs(N); if(max(aN.x,max(aN.y,aN.z))<0.97){   /* sloped ground, dumps, roofs: the picture laid from all three sides and blended, so no patchwork where faces turn */
+      vec3 bw=pow(aN,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); float sc=1.0/max(uPS[k],0.1);
+      ta=texture(uMA,vec3(vP.yz*sc,float(8+k)))*bw.x+texture(uMA,vec3(vP.xz*sc,float(8+k)))*bw.y+texture(uMA,vec3(vP.xy*sc,float(8+k)))*bw.z; }
+    vec3 t=ta.rgb;
     gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
     col=clamp(col*mix(vec3(1.0),t/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0);   /* uPK: how strongly the picture shows (paint only faintly) */
     vec3 nm=texture(uMA,vec3(tuv,float(24+k))).xyz*2.0-1.0; vec3 Ta,Ba;
@@ -1155,7 +1159,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uNode, uTri; uniform highp sampler2DArray uMA;
 uniform mat4 uInvVP; uniform vec3 uEye, uSun, uSunCol, uSky, uHor, uGnd; uniform vec2 uRes; uniform int uFrame, uBounce; uniform float uExpo, uSunR;
 uniform float uEnvOn, uEnvRot, uEnvK; uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];
-uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel, uAper;   /* light fittings: position + strength, colour */
+uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel, uAper, uFogK;   /* light fittings: position + strength, colour */
 out vec4 fragColor;
 uint sd;
 float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
@@ -1202,10 +1206,11 @@ void main(){
     vec4 pc=uInvVP*vec4(0.0,0.0,1.0,1.0), px=uInvVP*vec4(1.0,0.0,1.0,1.0); vec3 F=normalize(pc.xyz/pc.w-uEye), Rr=normalize(px.xyz/px.w-uEye-F*dot(px.xyz/px.w-uEye,F)), Uu=cross(Rr,F);
     int hf; float tf=trace(uEye,F,false,hf); if(hf<0) tf=200.0; vec3 fp=uEye+rd*(tf/max(dot(rd,F),0.2));
     float la=rnd()*6.2831853, lr=sqrt(rnd())*uAper; ro=uEye+Rr*cos(la)*lr+Uu*sin(la)*lr; rd=normalize(fp-ro); }
-  vec3 L=vec3(0.0), T=vec3(1.0); vec3 sunC=toLin(uSunCol)*3.0; int b=0;
+  vec3 L=vec3(0.0), T=vec3(1.0); vec3 sunC=toLin(uSunCol)*3.0; int b=0; float t1=-1.0; vec3 rd1=rd;
   for(int step=0; step<10; step++){
     int h; float t=trace(ro,rd,false,h);
     if(h<0){ L+=T*sky(rd); break; }
+    if(step==0) t1=t;
     vec3 e1=texelFetch(uTri,tx(h*5+1),0).xyz, e2=texelFetch(uTri,tx(h*5+2),0).xyz; vec4 m=texelFetch(uTri,tx(h*5+3),0), m2=texelFetch(uTri,tx(h*5+4),0);
     vec3 P=ro+rd*t, N=normalize(cross(e1,e2)); if(dot(N,rd)>0.0) N=-N;
     int pat=int(m.w+0.5); float gloss=m2.y; vec3 alb=toLin(m.rgb);
@@ -1213,7 +1218,8 @@ void main(){
     if(pat==16){ L+=T*alb*2.5; break; }   /* lamp / LED */
     if(pat==17){ T*=vec3(0.55,0.68,0.72); ro=P+N*0.002; rd=reflect(rd,N); b++; if(b>uBounce) break; continue; }   /* water: mirror */
     vec2 uv; if(abs(N.z)>0.7) uv=P.xy; else if(abs(N.x)>abs(N.y)) uv=P.yz; else uv=P.xz;
-    if(pat>=40 && pat<56){ int k=pat-40; vec2 tuv=uv/max(uPS[k],0.1); vec4 ta=textureLod(uMA,vec3(tuv,float(8+k)),1.0); vec3 c2=clamp(m.rgb*mix(vec3(1.0),ta.rgb/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0); alb=toLin(c2); gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
+    if(pat>=40 && pat<56){ int k=pat-40; vec2 tuv=uv/max(uPS[k],0.1); vec4 ta=textureLod(uMA,vec3(tuv,float(8+k)),1.0);
+      vec3 aN=abs(N); if(max(aN.x,max(aN.y,aN.z))<0.97){ vec3 bw=pow(aN,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); float sc=1.0/max(uPS[k],0.1); ta=textureLod(uMA,vec3(P.yz*sc,float(8+k)),1.0)*bw.x+textureLod(uMA,vec3(P.xz*sc,float(8+k)),1.0)*bw.y+textureLod(uMA,vec3(P.xy*sc,float(8+k)),1.0)*bw.z; } vec3 c2=clamp(m.rgb*mix(vec3(1.0),ta.rgb/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0); alb=toLin(c2); gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
       if(uPJ[k]>0.5){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.008) alb*=0.45; } }
     else if(pat==6){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.012) alb*=0.4; }   /* tile joints */
     else if(pat==1){ vec2 q=uv/max(m2.x,0.01); float row=floor(q.y/0.42); q.x+=mod(row,2.0)*0.5; if(fract(q.y/0.42)<0.1||fract(q.x)<0.04) alb*=0.6; }
@@ -1236,6 +1242,7 @@ void main(){
     if(dot(rd,Ng)<=0.0) rd=reflect(rd,Ng); ro=P+Ng*0.003;
     if(b>=2){ float pr=clamp(max(T.r,max(T.g,T.b)),0.05,0.95); if(rnd()>pr) break; T/=pr; }
   }
+  if(t1>0.0 && uFogK>0.0){ float fg=1.0-exp(-t1*t1*uFogK); L=mix(L,sky(normalize(vec3(rd1.xy,max(rd1.z,0.0)+0.04))),fg*0.85); }   /* haze of the air over long distances, as in the live view */
   vec3 c=acesF(L*uExpo); fragColor=vec4(pow(c,vec3(1.0/2.2)),1.0);
 }`;
 function inv4(m){ const a=m, r=new Float32Array(16);
@@ -1316,7 +1323,7 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1); gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
   gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
-  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uAper'),this._ptAper||0); gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
+  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uAper'),this._ptAper||0); { const fr=Math.max(120,this.walk?120:(this.dist||120),(this.R||0)*1.2); gl.uniform1f(U('uFogK'),!this.fog?0:0.00004*Math.pow(120/fr,2)); } gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
   gl.uniform1f(U('uExpo'),(this._ptExpo||1)*(this.expo||1)*(this.walk?1.3:0.85));
   { const L=(this.lightsOn===false?[]:(this.lights||[])), e=m.eye, near=L.map(function(l){ return {l:l,d:(l[0]-e[0])*(l[0]-e[0])+(l[1]-e[1])*(l[1]-e[1])+(l[2]-e[2])*(l[2]-e[2])}; }).sort(function(a,b){ return a.d-b.d; }).slice(0,16);
     const lp=new Float32Array(64), lc=new Float32Array(48); near.forEach(function(x,i){ lp[i*4]=x.l[0]; lp[i*4+1]=x.l[1]; lp[i*4+2]=x.l[2]; lp[i*4+3]=(x.l[3]==null?1:x.l[3])*(self0n?1.0:0.6); const c=x.l[4]||[1,0.9,0.72]; lc[i*3]=c[0]; lc[i*3+1]=c[1]; lc[i*3+2]=c[2]; });
@@ -1831,7 +1838,7 @@ P.prototype.renderImage=function(w,h,o){
   const origEdges=this.edges;
 
   /* high-quality settings */
-  this.setSM(4096);
+  if(!o.video) this.setSM(4096);   /* a video export sets the shadow map once for all its pictures */
   this.kern=o.soft===false?1:3;   /* soft shadows: wider filter */
   const phR=this.photo!==false && this.style<0.5;   /* Photo lighting does its own tone; the old linear path only when it is off */
   this.ssao=!phR;
@@ -1873,7 +1880,7 @@ P.prototype.renderImage=function(w,h,o){
 
   /* restore */
   this.cv.width=origW; this.cv.height=origH;
-  this.setSM(origSM);
+  if(!o.video) this.setSM(origSM);
   this.kern=origKern;
   this.ssao=origSSAO;
   this.linear=origLinear;
@@ -1881,7 +1888,7 @@ P.prototype.renderImage=function(w,h,o){
   this._edge=false;
   this.dirty=true;
 
-  return {url:fc.toDataURL('image/png'), w:w, h:h, ss:ss, canvas:fc};
+  return {url:o.noUrl?null:fc.toDataURL('image/png'), w:w, h:h, ss:ss, canvas:fc};
 };
 
 /* save/restore view state */
