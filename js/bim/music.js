@@ -27,8 +27,8 @@
     bright: { bpm: 92, prog: [[48, 60, 64, 67, 72], [45, 57, 60, 64, 69], [41, 57, 60, 65, 69], [43, 55, 59, 62, 67]], arp: [2, 3, 4, 3, 2, 3, 4, 3], pad: 0.07, piano: 0.17, bass: 0.12, bright: 2600 }
   };
   function impulse(ctx, sec, decay) { var n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (var c = 0; c < 2; c++) { var d = b.getChannelData(c); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); } return b; }
-  function composer(ctx, out, id, until) {
-    var P = PIECES[id] || PIECES.calm, beat = 60 / P.bpm, bar = beat * 4, t0 = ctx.currentTime + 0.15, k = 0, alive = true;
+  function composer(ctx, out, id, until, at0) {
+    var P = PIECES[id] || PIECES.calm, beat = 60 / P.bpm, bar = beat * 4, t0 = at0 != null ? at0 : ctx.currentTime + 0.15, k = 0, alive = true;
     var rev = ctx.createConvolver(); rev.buffer = impulse(ctx, 3.2, 2.6); var wet = ctx.createGain(); wet.gain.value = 0.42; rev.connect(wet); wet.connect(out);
     var dry = ctx.createGain(); dry.gain.value = 0.8; dry.connect(out); var bus = ctx.createGain(); bus.connect(dry); bus.connect(rev);
     function pad(f, t, d, g) { [-6, 6].forEach(function (det) { var o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), a = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det; lp.type = "lowpass"; lp.frequency.value = P.bright * 0.45; lp.Q.value = 0.3;
@@ -46,11 +46,16 @@
   /* the whole piece, sec seconds long with a fade in and out, worked out at once (for the frame-by-frame video export) */
   M.renderOffline = function (id, sec, rate) {
     if (!id || id === "none" || !window.OfflineAudioContext) return Promise.resolve(null); rate = rate || 48000;
-    var ctx = new OfflineAudioContext(2, Math.ceil(sec * rate), rate), master = ctx.createGain(), comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
-    var fo = Math.min(3, sec / 4); master.gain.setValueAtTime(0, 0); master.gain.linearRampToValueAtTime(VOL, Math.min(2, sec / 4)); master.gain.setValueAtTime(VOL, Math.max(0, sec - fo)); master.gain.linearRampToValueAtTime(0, sec);
-    var go = function () { return ctx.startRendering(); };
-    if (PIECES[id]) { composer(ctx, master, id, sec); return go(); }
-    return M.get(id).then(function (rec) { if (!rec || !rec.blob) return null; return rec.blob.arrayBuffer().then(function (ab) { return ctx.decodeAudioData(ab); }).then(function (buf) { var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(master); src.start(0); return go(); }); });
+    var N = Math.ceil(sec * rate), out = [new Float32Array(N), new Float32Array(N)];
+    /* a short piece is worked out once (quick on any computer) and repeated to the length of the video; its last notes ring on over the next round */
+    var lay = function (buf, period) { var c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : c0, L = buf.length; period = Math.max(1, Math.min(period || L, L));
+      for (var st = 0; st < N; st += period) { var n = Math.min(L, N - st); for (var i = 0; i < n; i++) { out[0][st + i] += c0[i]; out[1][st + i] += c1[i]; } }
+      var fi = Math.min(N, 2 * rate), fo = Math.min(N, Math.round(Math.min(3, sec / 4) * rate));
+      for (var k = 0; k < N; k++) { var g = (k < fi ? k / fi : 1) * (k > N - fo ? (N - k) / fo : 1); out[0][k] = Math.tanh(out[0][k] * g); out[1][k] = Math.tanh(out[1][k] * g); }
+      return { length: N, numberOfChannels: 2, sampleRate: rate, getChannelData: function (c) { return out[c]; } }; };
+    if (PIECES[id]) { var P = PIECES[id], bar = 60 / P.bpm * 4, loop = bar * P.prog.length * 2, ctx = new OfflineAudioContext(2, Math.ceil((loop + 3.5) * rate), rate), master = ctx.createGain(); master.gain.value = VOL; master.connect(ctx.destination);
+      composer(ctx, master, id, loop - 0.01, 0.02); return ctx.startRendering().then(function (b) { return lay(b, Math.round(loop * rate)); }); }
+    return M.get(id).then(function (rec) { if (!rec || !rec.blob) return null; return rec.blob.arrayBuffer().then(function (ab) { return new OfflineAudioContext(2, 1, rate).decodeAudioData(ab); }).then(function (buf) { return lay(buf, buf.length); }); });
   };
   M.start = function (id) {
     if (!id || id === "none") return Promise.resolve(null);

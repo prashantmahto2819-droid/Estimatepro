@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z172
+- music.js renderOffline: one loop (two rounds of the progression + tail) rendered offline and overlap-added to the video length in JS, fades and tanh limiter; user files decoded and tiled the same way. smoothExport gives the music 45 s at most, then goes on without it.
+- view3d _ma(): a new view's picture stack is empty while EP.bim.PH (global) still marked the photo materials ready → they were drawn black. On creating the stack, PH.ready / busy / fail are cleared, every slot is wanted again and the model is rebuilt.
+
 ## 2026.11.21-z171
 - Toolbar ⏺ Record starts the walkthrough music (bim.camMusic, default calm) before recording; message says whether music is recorded. Music gain 0.9 → 2.2 (compressor after it).
 

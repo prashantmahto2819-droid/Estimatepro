@@ -1057,7 +1057,12 @@ P.prototype._ma=function(){   /* the picture stack (512 × 512 × 32, RGBA) */
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
   const an=gl.getExtension('EXT_texture_filter_anisotropic'); if(an) gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY,null); gl.activeTexture(gl.TEXTURE0); this.maTex=t; return t;
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY,null); gl.activeTexture(gl.TEXTURE0); this.maTex=t;
+  /* a new 3D view has an empty picture stack: the photo materials loaded for an earlier view (another drawing, or 3D closed and opened again)
+     are not in it — ask for them again, and build the model once more so nothing is drawn from an empty picture (it came out black) */
+  { const PH=EP.bim&&EP.bim.PH, self=this; if(PH){ const had=Object.keys(PH.ready).length>0; Object.keys(PH.slots).forEach(function(k){ PH.want[k]=PH.slots[k]; }); PH.ready={}; PH.busy={}; PH.fail={};
+      if(had) setTimeout(function(){ if(!self.dead && self.onPhotoReady) self.onPhotoReady(); },0); } }
+  return t;
 };
 /* sky-dome occlusion: depth of the model seen from the zenith and seven low directions, packed into layers 0–7 of the picture stack.
    Made once per model (setScene clears it) and used by the Photo lighting to dim the sky light under slabs and inside rooms. */

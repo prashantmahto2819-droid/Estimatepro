@@ -229,7 +229,7 @@
     var $ = function (id) { return dlg.querySelector("#" + id); }, msg = function (t) { var m = $("sx-msg"); if (m) m.textContent = t; };
     var mux = null, vErr = null, audio = null;
     try {
-      if (mid !== "none" && EP.walkMusic && EP.walkMusic.renderOffline) { msg("Making the music…"); try { audio = await EP.walkMusic.renderOffline(mid, sec, 48000); } catch (e) { console.warn("music", e); audio = null; } }
+      if (mid !== "none" && EP.walkMusic && EP.walkMusic.renderOffline) { msg("Making the music…"); try { audio = await Promise.race([EP.walkMusic.renderOffline(mid, sec, 48000), new Promise(function (res) { setTimeout(function () { res(null); }, 45000); })]); } catch (e) { console.warn("music", e); audio = null; } if (!audio) U.toast("The music could not be made on this device — the video goes on without it."); }
       var acfg = null; if (audio && window.AudioEncoder) { var cands = [{ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }, { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 }];
         for (var ai = 0; ai < cands.length && !acfg; ai++) { try { var as = await AudioEncoder.isConfigSupported(cands[ai]); if (as && as.supported) acfg = cands[ai]; } catch (e) {} } }
       mux = EP.mp4Mux({ video: { width: W, height: H, fps: fps }, audio: acfg ? { codec: acfg.codec === "opus" ? "opus" : "aac", sampleRate: 48000, channels: 2 } : null });
