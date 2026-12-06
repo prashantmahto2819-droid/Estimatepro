@@ -482,6 +482,7 @@ uniform vec2 uRes;
 uniform float uNear,uFar;
 uniform bool uDoSSAO,uDoTone,uVignette;
 uniform float uBloom;   /* glow round light sources (night) */
+uniform float uEdge, uPxK;   /* rounded edges (still render): strength, pixels per metre at 1 m */
 out vec4 fragColor;
 
 /* Poisson disk for SSAO (16 samples) */
@@ -517,6 +518,20 @@ float ssao(){
   return 1.0-occ/16.0*0.6;
 }
 
+/* Rounded edges: real corners are never razor sharp — a 15–20 mm arris catches the light (outside corners a little brighter,
+   inside corners a little darker). Read from depth: 1/depth is straight across a flat face, so its bend shows the edge. */
+vec2 edgeK(){
+  float d0=texture(uDep,vUV).r; if(d0>=0.999) return vec2(0.0);
+  float z0=linDepth(d0), i0=1.0/z0, want=0.018*uPxK/z0, k=clamp(want,1.0,4.0), fade=clamp(want,0.0,1.0);
+  vec2 px=1.0/uRes; float rid=0.0, cav=0.0;
+  vec2 D[4]=vec2[4](vec2(1,0),vec2(0,1),vec2(0.7071,0.7071),vec2(0.7071,-0.7071));
+  for(int i=0;i<4;i++){ vec2 o=D[i]*k*px; float a=texture(uDep,vUV+o).r, b=texture(uDep,vUV-o).r; if(a>=0.999||b>=0.999) continue;
+    float s=(2.0*i0-1.0/linDepth(a)-1.0/linDepth(b))/i0*uPxK/k;
+    if(abs(s)>3.0) continue;   /* a silhouette, not an edge */
+    rid=max(rid,smoothstep(0.12,0.7,s)); cav=max(cav,smoothstep(0.12,0.7,-s)); }
+  return vec2(rid,cav)*fade;
+}
+
 /* ACES filmic tone mapping */
 vec3 aces(vec3 x){
   const float a=2.51,b=0.03,c=2.43,d=0.59,e=0.14;
@@ -527,6 +542,7 @@ void main(){
   vec4 col=texture(uCol,vUV);
   float ao=uDoSSAO ? ssao() : 1.0;
   col.rgb*=ao;
+  if(uEdge>0.0){ vec2 ek=edgeK(); col.rgb*=(1.0+0.28*uEdge*ek.x)*(1.0-0.18*uEdge*ek.y); }
   if(uBloom>0.0){
     vec3 g=vec3(0.0); float asp=uRes.y/uRes.x;
     for(int i=0;i<28;i++){ float fi=float(i)+0.5, r=sqrt(fi/28.0)*0.034, a=fi*2.399963; vec3 s=texture(uCol,vUV+vec2(cos(a)*r*asp,sin(a)*r)).rgb; float l=max(max(s.r,s.g),s.b); g+=s*smoothstep(0.80,1.0,l)*(1.0-sqrt(fi/28.0)*0.6); }
@@ -1139,7 +1155,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uNode, uTri; uniform highp sampler2DArray uMA;
 uniform mat4 uInvVP; uniform vec3 uEye, uSun, uSunCol, uSky, uHor, uGnd; uniform vec2 uRes; uniform int uFrame, uBounce; uniform float uExpo, uSunR;
 uniform float uEnvOn, uEnvRot, uEnvK; uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];
-uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN;   /* light fittings: position + strength, colour */
+uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel;   /* light fittings: position + strength, colour */
 out vec4 fragColor;
 uint sd;
 float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
@@ -1150,9 +1166,9 @@ vec3 envLvl(vec3 R,int L){ float u=fract(atan(R.x,R.y)/6.2831853+uEnvRot); float
   vec4 c=textureLod(uMA,vec3(u,float(L-(L/2)*2)*0.5+v*0.5,float(40+L/2)),0.0); return c.rgb*c.a*8.0; }
 vec3 sky(vec3 R){ if(uEnvOn>0.5) return envLvl(R,0)*uEnvK; vec3 h=toLin(uHor), s=toLin(uSky), g=toLin(uGnd); return (R.z>0.0 ? mix(h,s,pow(clamp(R.z,0.0,1.0),0.45)) : mix(h,g,clamp(-R.z*3.0,0.0,1.0)))*1.1; }
 bool box(vec3 ro, vec3 inv, vec3 a, vec3 b, float tmax, out float tn){ vec3 t0=(a-ro)*inv, t1=(b-ro)*inv, lo=min(t0,t1), hi=max(t0,t1); tn=max(max(lo.x,lo.y),max(lo.z,0.0)); return tn<=min(min(hi.x,hi.y),hi.z) && tn<tmax; }
-/* nearest hit (or any hit, for shadows — glass lets light through) */
-float trace(vec3 ro, vec3 rd, bool anyHit, out int hit){
-  vec3 inv=1.0/max(abs(rd),vec3(1e-9))*sign(rd+vec3(1e-12)); float tb=1e20; hit=-1; int st[40]; int sp=0; st[sp++]=0; float tn;
+/* nearest hit (or any hit, for shadows — glass lets light through), up to tmax */
+float traceT(vec3 ro, vec3 rd, bool anyHit, float tmax, out int hit){
+  vec3 inv=1.0/max(abs(rd),vec3(1e-9))*sign(rd+vec3(1e-12)); float tb=tmax; hit=-1; int st[40]; int sp=0; st[sp++]=0; float tn;
   for(int it=0; it<4096 && sp>0; it++){
     int n=st[--sp]; vec4 A=texelFetch(uNode,tx(n*2),0), B=texelFetch(uNode,tx(n*2+1),0);
     if(!box(ro,inv,A.xyz,B.xyz,tb,tn)) continue;
@@ -1164,6 +1180,20 @@ float trace(vec3 ro, vec3 rd, bool anyHit, out int hit){
       if(anyHit){ float pat=texelFetch(uTri,tx(t*5+3),0).w; if(abs(pat-12.0)<0.5) continue; hit=t; return tt; }
       tb=tt; hit=t; } }
   return tb;
+}
+float trace(vec3 ro, vec3 rd, bool anyHit, out int hit){ return traceT(ro,rd,anyHit,1e20,hit); }
+vec3 basisT(vec3 n){ return abs(n.z)<0.9?normalize(cross(n,vec3(0,0,1))):normalize(cross(n,vec3(1,0,0))); }
+/* Rounded edges, the way V-Ray / Cycles bevel works: probe the surfaces within R around the hit and blend their normals */
+vec3 bevelN(vec3 P, vec3 N, float R){
+  vec3 acc=N, t=basisT(N), bt=cross(N,t);
+  for(int i=0;i<2;i++){ float c=rnd(); vec3 ax=c<0.34?N:(c<0.67?t:bt), u=basisT(ax), w=cross(ax,u);
+    float a=rnd()*6.2831853, r=sqrt(rnd())*R; vec3 o=P+(u*cos(a)+w*sin(a))*r-ax*R; int hh; float th=traceT(o,ax,false,2.0*R,hh); if(hh<0) continue;
+    vec3 Ph=o+ax*th; if(dot(Ph-P,Ph-P)>R*R*1.5) continue;
+    vec3 Nh=normalize(cross(texelFetch(uTri,tx(hh*5+1),0).xyz,texelFetch(uTri,tx(hh*5+2),0).xyz));
+    if(dot(Ph-P,N)>1e-4){ if(dot(Nh,P-Ph)<0.0) Nh=-Nh; }   /* inside corner */
+    else if(dot(Nh,Ph-(P-N*R))<0.0) Nh=-Nh;   /* outside corner */
+    acc+=Nh*(1.0-sqrt(dot(Ph-P,Ph-P))/(R*1.25)); }
+  vec3 n=normalize(acc); return dot(n,N)>0.2?n:N;
 }
 void main(){
   sd=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u+1u; rnd(); rnd();
@@ -1184,18 +1214,22 @@ void main(){
     else if(pat==6){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.012) alb*=0.4; }   /* tile joints */
     else if(pat==1){ vec2 q=uv/max(m2.x,0.01); float row=floor(q.y/0.42); q.x+=mod(row,2.0)*0.5; if(fract(q.y/0.42)<0.1||fract(q.x)<0.04) alb*=0.6; }
     alb=min(alb,vec3(0.92));
+    vec3 Ng=N; if(b==0 && uBevel>0.0 && t<60.0) N=bevelN(P,Ng,uBevel);
+    if(pat>=40 && pat<56){ int k=pat-40; vec3 nm=textureLod(uMA,vec3(uv/max(uPS[k],0.1),float(24+k)),1.0).xyz*2.0-1.0;   /* photo relief (normal map) */
+      vec3 Tu, Tv; if(abs(Ng.z)>0.7){ Tu=vec3(1,0,0); Tv=vec3(0,1,0); } else if(abs(Ng.x)>abs(Ng.y)){ Tu=vec3(0,1,0); Tv=vec3(0,0,1); } else { Tu=vec3(1,0,0); Tv=vec3(0,0,1); }
+      float ks=0.7*uPK[k]; N=normalize(N*max(nm.z,0.3)+(Tu*nm.x+Tv*nm.y)*ks); if(dot(N,Ng)<0.15) N=Ng; }
     /* sun, sampled over its disc: soft shadows */
     float a=rnd()*6.2831853, r=sqrt(rnd())*uSunR; vec3 up=abs(uSun.z)>0.9?vec3(1,0,0):vec3(0,0,1), sx=normalize(cross(uSun,up)), sy=cross(uSun,sx); vec3 Ls=normalize(uSun+sx*cos(a)*r+sy*sin(a)*r);
-    float NL=dot(N,Ls); if(NL>0.0 && uSun.z>-0.05){ int hs; trace(P+N*0.003,Ls,true,hs); if(hs<0) L+=T*alb*sunC*NL; }
+    float NL=dot(N,Ls); if(NL>0.0 && dot(Ng,Ls)>-0.02 && uSun.z>-0.05){ int hs; trace(P+Ng*0.003,Ls,true,hs); if(hs<0) L+=T*alb*sunC*NL; }
     if(uLN>0){ int li=min(int(rnd()*float(uLN)),uLN-1); vec3 dl=uLP[li].xyz-P; float d2=dot(dl,dl), dd=sqrt(d2); vec3 lw=dl/dd; float nl=dot(N,lw);   /* one fitting, chosen at random, per bounce */
-      if(nl>0.0){ int hl; float tl=trace(P+N*0.003,lw,true,hl); if(hl<0||tl>dd-0.05) L+=T*alb*toLin(uLC[li])*uLP[li].w*nl/(1.0+d2)*float(uLN)*1.6; } }
+      if(nl>0.0){ int hl; float tl=trace(P+Ng*0.003,lw,true,hl); if(hl<0||tl>dd-0.05) L+=T*alb*toLin(uLC[li])*uLP[li].w*nl/(1.0+d2)*float(uLN)*1.6; } }
     b++; if(b>uBounce) break;
     /* next bounce: glossy reflection or diffuse */
     float ps=clamp(0.04+gloss*0.45,0.0,0.6);
     if(rnd()<ps){ vec3 R=reflect(rd,N); float rough=clamp(1.0-gloss,0.05,1.0); vec3 w=normalize(R+(vec3(rnd(),rnd(),rnd())-0.5)*rough*1.2); if(dot(w,N)<=0.0) w=R; rd=w; T*=vec3(0.9); }
     else { float u1=rnd(), u2=rnd(), rr=sqrt(u1), ph=6.2831853*u2; vec3 tt=abs(N.z)<0.9?normalize(cross(N,vec3(0,0,1))):normalize(cross(N,vec3(1,0,0))), bb=cross(N,tt);
       rd=normalize(tt*rr*cos(ph)+bb*rr*sin(ph)+N*sqrt(max(0.0,1.0-u1))); T*=alb; }
-    ro=P+N*0.003;
+    if(dot(rd,Ng)<=0.0) rd=reflect(rd,Ng); ro=P+Ng*0.003;
     if(b>=2){ float pr=clamp(max(T.r,max(T.g,T.b)),0.05,0.95); if(rnd()>pr) break; T/=pr; }
   }
   vec3 c=acesF(L*uExpo); fragColor=vec4(pow(c,vec3(1.0/2.2)),1.0);
@@ -1269,7 +1303,7 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1); gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
   gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
-  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
+  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
   gl.uniform1f(U('uExpo'),(this._ptExpo||1)*(this.expo||1)*(this.walk?1.3:0.85));
   { const L=(this.lightsOn===false?[]:(this.lights||[])), e=m.eye, near=L.map(function(l){ return {l:l,d:(l[0]-e[0])*(l[0]-e[0])+(l[1]-e[1])*(l[1]-e[1])+(l[2]-e[2])*(l[2]-e[2])}; }).sort(function(a,b){ return a.d-b.d; }).slice(0,16);
     const lp=new Float32Array(64), lc=new Float32Array(48); near.forEach(function(x,i){ lp[i*4]=x.l[0]; lp[i*4+1]=x.l[1]; lp[i*4+2]=x.l[2]; lp[i*4+3]=(x.l[3]==null?1:x.l[3])*(self0n?1.0:0.6); const c=x.l[4]||[1,0.9,0.72]; lc[i*3]=c[0]; lc[i*3+1]=c[1]; lc[i*3+2]=c[2]; });
@@ -1436,7 +1470,8 @@ P.prototype.render=function(pick){
 
   const bloomOn=this.night && this.bloom!==false && !this.ortho_ && (this.lights||[]).length>0 && this.style<0.5;
   const rfWant=(!!this._hasWater || !!this.reflAll) && this.reflect!==false && this.style<0.5 && !this.ortho_;
-  const usePost=this.ssao || bloomOn || rfWant;
+  const edgeOn=!!this._edge && !this.ortho_ && this.style<0.5;
+  const usePost=this.ssao || bloomOn || rfWant || edgeOn;
 
   /* 1. Shadow map pass */
   if(this.shadows && lt.sunCol[0]>0){
@@ -1646,6 +1681,7 @@ P.prototype.render=function(pick){
     gl.uniform1f(cu.uFar,far);
     gl.uniform1i(cu.uDoSSAO,this.ssao?1:0); gl.uniform1f(cu.uBloom,bloomOn?1.0:0.0);
     gl.uniform1i(cu.uDoTone,this.linear?1:0);
+    gl.uniform1f(cu.uEdge,edgeOn?1.0:0.0); { const fv=this.walk&&this.we?this.walkFovAt(w/h||1):this.fov; gl.uniform1f(cu.uPxK,h/(2*Math.tan(fv/2))); }
     gl.uniform1i(cu.uVignette,0);
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES,0,3);
@@ -1788,6 +1824,7 @@ P.prototype.renderImage=function(w,h,o){
   this.ssao=!phR;
   this.linear=!phR;
   if(o.edges!==undefined) this.edges=o.edges;
+  this._edge=phR && o.bevel!==false;   /* rounded edges on the still */
 
   /* render at supersample resolution */
   const origW=this.cv.width, origH=this.cv.height;
@@ -1828,6 +1865,7 @@ P.prototype.renderImage=function(w,h,o){
   this.ssao=origSSAO;
   this.linear=origLinear;
   this.edges=origEdges;
+  this._edge=false;
   this.dirty=true;
 
   return {url:fc.toDataURL('image/png'), w:w, h:h, ss:ss, canvas:fc};

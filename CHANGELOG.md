@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z164
+- Rounded edges: path tracer bevel the V-Ray / Cycles way (bevelN: 2 short probe rays per first hit along the normal and both tangents within 15 mm, inside / outside corners told apart, normals blended; shadow and bounce offsets keep the true face normal). Still Photo render: composite edgeK reads the bend of 1/depth in 4 directions (outside corners brighter, inside darker, silhouettes skipped, fades with distance). Render dialog: Rounded edges (default on).
+- Path tracer uses photo normal maps (relief) of photo materials.
+- Photo materials: granite pattern → granite_tile (0.6 m tiles), new look terrazzo → terrazzo_tiles.
+
 ## 2026.11.21-z163
 - Path tracer (view3d): _ptBuild binned-SAH BVH (leaves ≤ 8) over opaque + see-through + ground triangles into RGBA32F pictures (nodes 2 texels, triangles 5 texels); PTFS traces per pixel: camera jitter, sun NEE over a 1.3° disc with shadow rays (glass passes light), one random fitting per bounce (NEE), HDRI/sky on miss, diffuse cosine or glossy lobe, glass pass-through, water mirror, lamps emissive, photo materials and tile/brick joints, Russian roulette; ACES output. renderPT: async progressive passes (≈120 ms slices), auto exposure probe, onProgress preview, stop; ptDenoise bilateral at the end.
 - Render dialog: Quality (Path traced / Photo fast), Passes 64–1024, live progress with time left, Stop.

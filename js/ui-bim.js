@@ -438,14 +438,14 @@
       "<div class='row' style='gap:10px;flex-wrap:wrap;align-items:center'><label class='cad-f' style='grid-template-columns:auto 1fr'><span>Size</span><select class='in small' id='rnd-size'>" + opt(sizes, st.size) + "</select></label>" +
       "<label class='cad-f' style='grid-template-columns:auto 1fr'><span>Quality</span><select class='in small' id='rnd-mode'>" + opt([["pt", "Path traced (V-Ray-like, slow)"], ["fast", "Photo (fast)"]], st.mode) + "</select></label>" +
       "<label class='cad-f' style='grid-template-columns:auto 1fr'><span>Passes</span><select class='in small' id='rnd-spp'>" + opt([["64", "64 (draft)"], ["128", "128"], ["256", "256 (good)"], ["512", "512 (best)"], ["1024", "1024 (print)"]], st.spp) + "</select></label>" +
-      "<label class='small'><input type='checkbox' id='rnd-soft'" + (st.soft ? " checked" : "") + "> Soft shadows</label><label class='small'><input type='checkbox' id='rnd-edges'" + (st.edges ? " checked" : "") + "> Edge lines</label>" +
+      "<label class='small'><input type='checkbox' id='rnd-soft'" + (st.soft ? " checked" : "") + "> Soft shadows</label><label class='small'><input type='checkbox' id='rnd-edges'" + (st.edges ? " checked" : "") + "> Edge lines</label><label class='small' title='Real corners are slightly rounded (about 15 mm) and catch the light'><input type='checkbox' id='rnd-bevel'" + (st.bevel !== false ? " checked" : "") + "> Rounded edges</label>" +
       (busy ? "<button type='button' class='btn sec sm' data-rnd='stop'>Stop</button>" : "<button type='button' class='btn pri sm' data-rnd='go'>Render</button>") + "</div>" +
       "<div class='muted small' id='rnd-prog'>" + (busy ? "Rendering…" : "") + "</div>" +
       (img ? "<img class='rnd-prev' alt='Rendered image' src='" + img.url + "'><div class='row' style='gap:8px;justify-content:center'><span class='muted small'>" + img.w + " × " + img.h + " px" + (img.spp ? ", " + img.spp + " passes" : img.ss > 1 ? ", " + img.ss + "× supersampled" : "") + "</span>" + (busy ? "" : "<button type='button' class='btn sec sm' data-rnd='dl'>Download PNG</button>") + "</div>" : "") +
       "<div class='row' style='justify-content:flex-end;margin-top:6px'><button type='button' class='btn ghost sm' data-dlg='close'>Close</button></div>"; }
     var dlg = CAD.ui.dialog(body(), function (b) {
       if (b.dataset.rnd === "stop" && busy) { busy.stop = true; return; }
-      if (b.dataset.rnd === "go" && !busy) { st = { size: dlg.querySelector("#rnd-size").value, mode: dlg.querySelector("#rnd-mode").value, spp: dlg.querySelector("#rnd-spp").value, soft: dlg.querySelector("#rnd-soft").checked, edges: dlg.querySelector("#rnd-edges").checked }; C.rnd = st;
+      if (b.dataset.rnd === "go" && !busy) { st = { size: dlg.querySelector("#rnd-size").value, mode: dlg.querySelector("#rnd-mode").value, spp: dlg.querySelector("#rnd-spp").value, soft: dlg.querySelector("#rnd-soft").checked, edges: dlg.querySelector("#rnd-edges").checked, bevel: dlg.querySelector("#rnd-bevel").checked }; C.rnd = st; v._ptBevel = st.bevel ? 0.015 : 0;
         var wh = st.size === "view" ? [Math.round(v.W * 2), Math.round(v.H * 2)] : st.size.split("x").map(Number);
         if (st.mode === "pt") {
           busy = { stop: false }; var run = busy, t0 = performance.now(); dlg.querySelector(".cad-dlgbox").innerHTML = body();
@@ -456,7 +456,7 @@
             .then(function (r) { img = r; busy = null; dlg.querySelector(".cad-dlgbox").innerHTML = body(); U.toast("Rendered " + r.spp + " passes in " + Math.round((performance.now() - t0) / 1000) + " s"); })
             .catch(function (er) { busy = null; console.error(er); U.toast("Couldn't render: " + er.message); dlg.querySelector(".cad-dlgbox").innerHTML = body(); });
           return; }
-        try { img = v.renderImage(wh[0], wh[1], { soft: st.soft, edges: st.edges }); } catch (er) { console.error(er); U.toast("Couldn't render: " + er.message); } dlg.querySelector(".cad-dlgbox").innerHTML = body(); return; }
+        try { img = v.renderImage(wh[0], wh[1], { soft: st.soft, edges: st.edges, bevel: st.bevel }); } catch (er) { console.error(er); U.toast("Couldn't render: " + er.message); } dlg.querySelector(".cad-dlgbox").innerHTML = body(); return; }
       if (b.dataset.rnd === "dl" && img) { img.canvas.toBlob(function (bl) { CAD.ui.dl(bl, CAD.ui.fname(ed.doc.d.name) + "_render_" + img.w + "x" + img.h + ".png"); }, "image/png"); }
     });
     dlg.querySelector(".cad-dlgbox").classList.add("wide");
