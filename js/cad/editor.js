@@ -565,7 +565,8 @@
     var self = this; kw.forEach(function (k, i) { var b = document.createElement("button"); b.type = "button"; b.className = "cad-kw"; b.textContent = k; b.onclick = function () { self.answer(k); }; self.ptEl.appendChild(b); if (i < kw.length - 1) self.ptEl.appendChild(document.createTextNode("/")); });
     if (kw.length) this.ptEl.appendChild(document.createTextNode("]")); this.ptEl.appendChild(document.createTextNode(":"));
   };
-  P.getPoint = function (msg, o) { o = o || {}; return this.ask({ kind: "point", msg: msg, base: o.base || null, kw: o.kw, def: o.def, defTxt: o.defTxt, allowNone: o.allowNone || o.opt }); };
+  P.getPoint = function (msg, o) { o = o || {}; var cx = this._ctx; if (cx && cx.v3mode === "full" && CAD.ACTIONS.v3) { try { CAD.ACTIONS.v3(this, cx); CAD.ACTIONS.v3(this, cx); } catch (er) { /* stay as it is */ } }   /* points are picked on the plan: a full-screen 3D view hides it, so go to plan + 3D side by side */
+    return this.ask({ kind: "point", msg: msg, base: o.base || null, kw: o.kw, def: o.def, defTxt: o.defTxt, allowNone: o.allowNone || o.opt }); };
   P.getDist = function (msg, o) { o = o || {}; return this.ask({ kind: "dist", msg: msg, base: o.base || null, kw: o.kw, def: o.def, defTxt: o.def != null ? this.fmt(o.def) : "", ang: o.ang }); };
   P.getAngle = function (msg, o) { o = o || {}; return this.ask({ kind: "dist", msg: msg, base: o.base || null, kw: o.kw, def: o.def, defTxt: o.def != null ? o.def + "°" : "", ang: true }); };
   P.getText = function (msg, o) { o = o || {}; return this.ask({ kind: "text", msg: msg, def: o.def, defTxt: o.def, kw: o.kw, raw: true }); };

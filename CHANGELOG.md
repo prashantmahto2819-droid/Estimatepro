@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z155
+- A command that asks for a point while the 3D view is full screen switches to split (plan + 3D) so the plan can be clicked — Camera path seemed not to open from 3D: full.
+- Shorter Camera path start prompt so its options show.
+
 ## 2026.11.21-z154
 - 3D Tour along a camera path: wide-angle lens (bim.camFov, default 110° across; the height follows the screen shape so phones see wide too), slower default speed 0.9 m/s, and a slow look-round (bim.camTurn s, default 9) with a slight downward tilt in every room the path goes through (bim.camRooms, on by default; stair rooms skipped).
 - Rolling shutters on the path roll up during the tour (shown rolled up in 3D when open ≥ 60).
