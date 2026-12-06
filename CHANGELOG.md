@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z159
+- CAD: pushPending() uploads device-only drawings (unsynced in the local index) after the drawing list loads with the cloud reachable.
+- server/cad.sql: private storage bucket cad-assets with per-user folder policies (image underlays, GLB models).
+- Found: table public.cad_drawings does not exist in the live project (PGRST205) — drawings could only save on the device. Owner to run server/cad.sql.
+
 ## 2026.11.21-z158
 - New 3D looks for mining work (ob_grey, ob_dark, ob_brown, ob_grass, ob_scrub, ob_cut, coal, haul_road, ms_pipe, ms_galv, grout, hdpe_black, mine_yellow, tyre).
 - dsmodel 'q' sheet: optional 7th value 1 = no outline (terrain made of many sheets).

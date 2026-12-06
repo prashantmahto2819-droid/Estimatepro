@@ -50,6 +50,28 @@
     loc.forEach(function (x) { var m = map[x.id]; if (m) { m.local = true; if (!m.thumb && x.thumb) m.thumb = x.thumb; if (x.updated > m.updated + 3000 && !x.synced) m.unsynced = true; } else map[x.id] = Object.assign({ local: true, unsynced: !x.synced }, x); });
     C.list = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.updated - a.updated; });
     U.render(); setTimeout(fillThumbs, 300);
+    if (C.cloudOk && C.list.some(function (x) { return x.local && x.unsynced; })) setTimeout(pushPending, 800);
+  }
+  /* drawings saved only on this device (made offline, or before the cloud table existed) go up on their own,
+     so the same drawing list shows on every device signed in to the account */
+  var pushing = false;
+  async function pushPending() {
+    if (pushing || !kv() || !C.cloudOk) return; pushing = true; var n = 0;
+    try {
+      var todo = (C.list || []).filter(function (x) { return x.local && x.unsynced; });
+      for (var i = 0; i < todo.length; i++) {
+        var x = todo[i]; if (C.cur && C.cur.id === x.id) continue;
+        var loc = await kv().get("cad:" + x.id); if (!loc || !loc.data) continue;
+        var owner = loc.meta.owner || me(); if (owner !== me()) continue;
+        var d = loc.data, row = { id: x.id, owner: owner, name: d.name || loc.meta.name || x.name, kind: "2d", data: d, units: (d.units && d.units.disp) || "mm", ents: (d.ents || []).length };
+        if (x.thumb) row.thumb = x.thumb;
+        var r = await db().from("cad_drawings").upsert(row); if (r.error) break;
+        loc.meta.synced = true; await kv().put("cad:" + x.id, loc);
+        var L = await localIdx(), it = L.filter(function (y) { return y.id === x.id; })[0]; if (it) { it.synced = true; await setLocalIdx(L); }
+        x.unsynced = false; x.cloud = true; n++;
+      }
+    } catch (e) { /* try again next time */ }
+    pushing = false; if (n) { U.toast(n + " drawing" + (n === 1 ? "" : "s") + " uploaded — now on all your devices"); if (!C.cur) U.render(); }
   }
   async function loadDoc(id) {
     var loc = kv() ? await kv().get("cad:" + id) : null, cloud = null;

@@ -29,5 +29,16 @@ begin new.updated_at := now(); return new; end $$;
 drop trigger if exists cad_touch on public.cad_drawings;
 create trigger cad_touch before insert or update on public.cad_drawings for each row execute function public.cad_touch();
 
+-- pictures and 3D models used in drawings (image underlays, GLB models): private bucket, each user only their own folder
+insert into storage.buckets (id, name, public) values ('cad-assets', 'cad-assets', false) on conflict (id) do nothing;
+drop policy if exists "cad assets own read"   on storage.objects;
+drop policy if exists "cad assets own write"  on storage.objects;
+drop policy if exists "cad assets own update" on storage.objects;
+drop policy if exists "cad assets own delete" on storage.objects;
+create policy "cad assets own read"   on storage.objects for select using (bucket_id = 'cad-assets' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "cad assets own write"  on storage.objects for insert with check (bucket_id = 'cad-assets' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "cad assets own update" on storage.objects for update using (bucket_id = 'cad-assets' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "cad assets own delete" on storage.objects for delete using (bucket_id = 'cad-assets' and (storage.foldername(name))[1] = auth.uid()::text);
+
 -- make the new table visible to the app at once
 notify pgrst, 'reload schema';
