@@ -708,6 +708,7 @@ P.prototype._forceSize=function(){
   if((!cw||!ch)&&cv.parentElement){const r=cv.parentElement.getBoundingClientRect();cw=r.width;ch=r.height;}
   /* fallback — use a reasonable default */
   if(!cw||!ch){cw=600;ch=400;}
+  if(this.recWH){ const rw=this.recWH[0], rh=this.recWH[1]; if(cv.width!==rw||cv.height!==rh){cv.width=rw;cv.height=rh;} this.W=rw; this.H=rh; this.dirty=true; return; }   /* recording: a fixed 16:9 picture, shown fitted in the panel */
   const w=cw*dpr|0, h=ch*dpr|0;
   if(w>0&&h>0&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h;}
   this.W=cw; this.H=ch;

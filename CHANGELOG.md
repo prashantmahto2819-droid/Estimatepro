@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z156
+- 3D Record: the canvas is held at 1920 × 1080 while recording (object-fit contain in the panel), codec H.264 High (avc1.640028) or Main, else VP9 WebM, 12 Mbps. Fixes squeezed, blocky videos (odd/changing canvas sizes; baseline H.264 profile cannot carry full HD).
+
 ## 2026.11.21-z155
 - A command that asks for a point while the 3D view is full screen switches to split (plan + 3D) so the plan can be clicked — Camera path seemed not to open from 3D: full.
 - Shorter Camera path start prompt so its options show.

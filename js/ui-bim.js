@@ -281,14 +281,16 @@
       return;
     }
     if (m === "rec") {
-      if (C.v3rec) { var rc = C.v3rec; C.v3rec = null; btn("rec", false); try { rc.mr.stop(); } catch (e2) {} return; }
+      if (C.v3rec) { var rc = C.v3rec; C.v3rec = null; btn("rec", false); try { rc.mr.stop(); } catch (e2) {} if (rc.done) rc.done(); return; }
       var cv = root.querySelector(".v3-cv"); if (!cv.captureStream || !window.MediaRecorder) { U.toast("This browser cannot record the 3D view. Use Chrome or Edge."); return; }
-      var types = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"], mt = types.filter(function (x) { return MediaRecorder.isTypeSupported(x); })[0];
+      var types = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.4d0028", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"], mt = types.filter(function (x) { return MediaRecorder.isTypeSupported(x); })[0];
       if (!mt) { U.toast("This browser cannot record video."); return; }
-      var chunks = [], mr = new MediaRecorder(cv.captureStream(30), { mimeType: mt, videoBitsPerSecond: 8e6 });
+      /* the video is always 1920 × 1080: a panel of odd or changing size made broken, squeezed videos (and baseline H.264 cannot take full HD) */ v.recWH = [1920, 1080]; cv.style.objectFit = "contain"; cv.style.background = "#000"; v.resize();
+      var recDone = function () { v.recWH = null; cv.style.objectFit = ""; cv.style.background = ""; try { v.resize(); } catch (e3) {} };
+      var chunks = [], mr = new MediaRecorder(cv.captureStream(30), { mimeType: mt, videoBitsPerSecond: 12e6 });
       mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
       mr.onstop = function () { var blob = new Blob(chunks, { type: mt }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((ed.doc.d.name || "model").replace(/[^\w\- ]+/g, "") || "model") + "-3d." + (mt.indexOf("mp4") >= 0 ? "mp4" : "webm"); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); U.toast("Video saved (" + (blob.size / 1e6).toFixed(1) + " MB)."); };
-      mr.start(500); C.v3rec = { mr: mr, auto: true }; btn("rec", true); var keep = setInterval(function () { if (!C.v3rec || !C.v3 || C.v3.dead) { clearInterval(keep); return; } C.v3.dirty = true; }, 33);
+      mr.start(500); C.v3rec = { mr: mr, auto: true, done: recDone }; btn("rec", true); var keep = setInterval(function () { if (!C.v3rec || !C.v3 || C.v3.dead) { clearInterval(keep); return; } C.v3.dirty = true; }, 33);
       say("Recording… now use Walk, Spin or Tour. Press Record again to stop and save the video.");
       return;
     }
