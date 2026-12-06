@@ -286,6 +286,7 @@ void main(){
     vec3 t=ta.rgb;
     gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
     col=clamp(col*mix(vec3(1.0),t/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0);   /* uPK: how strongly the picture shows (paint only faintly) */
+    if(uPJ[k]<0.5 && aN.z>0.45) col*=mix(1.0,0.84+0.32*(0.6*vn(vP.xy/11.0)+0.4*vn(vP.xy/53.0+vec2(7.3,2.1))),uPK[k]);   /* open ground is never one flat colour: broad lighter and darker areas */
     vec3 nm=texture(uMA,vec3(tuv,float(24+k))).xyz*2.0-1.0; vec3 Ta,Ba;
     if(abs(N.z)>0.7){ Ta=vec3(1,0,0); Ba=vec3(0,1,0); } else if(abs(N.x)>abs(N.y)){ Ta=vec3(0,1,0); Ba=vec3(0,0,1); } else { Ta=vec3(1,0,0); Ba=vec3(0,0,1); }
     N=normalize((Ta*nm.x+Ba*nm.y)*0.85*uPK[k]+N*max(nm.z,0.25));
@@ -1165,6 +1166,8 @@ uint sd;
 float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
 ivec2 tx(int i){ return ivec2(i%2048,i/2048); }
 vec3 toLin(vec3 c){ return pow(c,vec3(2.2)); }
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 vec3 acesF(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 vec3 envLvl(vec3 R,int L){ float u=fract(atan(R.x,R.y)/6.2831853+uEnvRot); float v=clamp(asin(clamp(R.z,-1.0,1.0))/3.14159265+0.5,0.006,0.994);
   vec4 c=textureLod(uMA,vec3(u,float(L-(L/2)*2)*0.5+v*0.5,float(40+L/2)),0.0); return c.rgb*c.a*8.0; }
@@ -1220,7 +1223,8 @@ void main(){
     vec2 uv; if(abs(N.z)>0.7) uv=P.xy; else if(abs(N.x)>abs(N.y)) uv=P.yz; else uv=P.xz;
     if(pat>=40 && pat<56){ int k=pat-40; vec2 tuv=uv/max(uPS[k],0.1); vec4 ta=textureLod(uMA,vec3(tuv,float(8+k)),1.0);
       vec3 aN=abs(N); if(max(aN.x,max(aN.y,aN.z))<0.97){ vec3 bw=pow(aN,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); float sc=1.0/max(uPS[k],0.1); ta=textureLod(uMA,vec3(P.yz*sc,float(8+k)),1.0)*bw.x+textureLod(uMA,vec3(P.xz*sc,float(8+k)),1.0)*bw.y+textureLod(uMA,vec3(P.xy*sc,float(8+k)),1.0)*bw.z; } vec3 c2=clamp(m.rgb*mix(vec3(1.0),ta.rgb/max(uPAv[k],vec3(0.03)),uPK[k]),0.0,1.0); alb=toLin(c2); gloss=clamp(gloss*(0.55+0.9*(1.0-ta.a)),0.0,1.0);
-      if(uPJ[k]>0.5){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.008) alb*=0.45; } }
+      if(uPJ[k]>0.5){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.008) alb*=0.45; }
+      else if(abs(N.z)>0.45){ float mv=0.84+0.32*(0.6*vn(P.xy/11.0)+0.4*vn(P.xy/53.0+vec2(7.3,2.1))); alb*=mix(1.0,mv*mv,uPK[k]); } }
     else if(pat==6){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.012) alb*=0.4; }   /* tile joints */
     else if(pat==1){ vec2 q=uv/max(m2.x,0.01); float row=floor(q.y/0.42); q.x+=mod(row,2.0)*0.5; if(fract(q.y/0.42)<0.1||fract(q.x)<0.04) alb*=0.6; }
     alb=min(alb,vec3(0.92));
@@ -1242,7 +1246,7 @@ void main(){
     if(dot(rd,Ng)<=0.0) rd=reflect(rd,Ng); ro=P+Ng*0.003;
     if(b>=2){ float pr=clamp(max(T.r,max(T.g,T.b)),0.05,0.95); if(rnd()>pr) break; T/=pr; }
   }
-  if(t1>0.0 && uFogK>0.0){ float fg=1.0-exp(-t1*t1*uFogK); L=mix(L,sky(normalize(vec3(rd1.xy,max(rd1.z,0.0)+0.04))),fg*0.85); }   /* haze of the air over long distances, as in the live view */
+  if(t1>0.0 && uFogK>0.0){ float fg=1.0-exp(-t1*t1*uFogK); L=mix(L,sky(normalize(vec3(rd1.xy,max(rd1.z,0.0)+0.04))),fg*0.55); }   /* haze of the air over long distances, as in the live view */
   vec3 c=acesF(L*uExpo); fragColor=vec4(pow(c,vec3(1.0/2.2)),1.0);
 }`;
 function inv4(m){ const a=m, r=new Float32Array(16);

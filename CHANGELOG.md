@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z168
+- Photo materials on near-level faces without tile joints: broad value-noise variation (11 m and 53 m, ±16 %, scaled by the picture strength) in the raster and the path tracer — large grounds are not one flat colour.
+- Path tracer haze strength 0.55 (was 0.85).
+
 ## 2026.11.21-z167
 - Tour: the per-moment camera state is runW.apply(tS, dt) (live loop and export share it); runW.finish; C.v3manualTour starts a tour without the live loop.
 - Smooth export (ui-bim smoothExport): tour stepped at 1/30 s, each picture by renderImage (video: true keeps the shadow map, noUrl), WebCodecs VideoEncoder H.264 (High → Main → Baseline), music by EP.walkMusic.renderOffline (OfflineAudioContext) → AudioEncoder AAC, else Opus; bim/mp4mux.js writes the MP4 (ftyp, mdat, moov; avc1/avcC, mp4a/esds or Opus/dOps; co64). Progress dialog with preview, time left, Stop (keeps what is made, music faded). Qualities hd / fhd / best (camExpQ).
