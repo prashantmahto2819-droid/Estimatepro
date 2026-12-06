@@ -1506,7 +1506,7 @@ P.prototype.render=function(pick){
 
   const bloomOn=this.night && this.bloom!==false && !this.ortho_ && (this.lights||[]).length>0 && this.style<0.5;
   const rfWant=(!!this._hasWater || !!this.reflAll) && this.reflect!==false && this.style<0.5 && !this.ortho_;
-  const edgeOn=!!this._edge && !this.ortho_ && this.style<0.5;
+  const edgeOn=(!!this._edge || (!!this.softEdges && this.photo!==false && !this.linear)) && !this.ortho_ && this.style<0.5;
   const usePost=this.ssao || bloomOn || rfWant || edgeOn;
 
   /* 1. Shadow map pass */

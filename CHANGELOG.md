@@ -3,6 +3,12 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z170
+- view3d: softEdges — the rounded-edge composite pass in the live view (toggle ◔ Rounded edges; off by default, it gives up MSAA).
+- Granite looks: blue pearl, rosy pink, kashmir gold, coffee brown, lakha red, sira grey; light / coloured granites and quartz use the speckled picture (terrazzo_tiles), dark ones the veined one; all offered for granite cladding.
+- itempics: more second-choice rules (hardware, electrical accessories, cables, labour trades, machinery, bulk, geosynthetics, rate adjustments) — every SOR book now 99.9 %+.
+- cpwd23.json (DAR 2023): 79 remaining analyses checked against the PDF text; fixed 2.25(a), 9.124.1, 18.85.3, 26.74.1; removed 2.24.1 (a percentage extra, no analysis); all marked chk: pdf.
+
 ## 2026.11.21-z169
 - The user's own material pictures (bim.texs, patterns 20–27): sampled in the path tracer (uTx0…7 on units 4–11, turn / shift uTxR); triplanar blend on faces not square to an axis and broad value-noise variation on big ground pictures (raster and path tracer); helper txS.
 - renderImage (Photo): automatic exposure from a 128 × 72 probe (two passes, mean → 0.47, factor 0.5–1.7, this._autoE; not for night or video frames).

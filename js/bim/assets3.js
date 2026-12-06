@@ -15,6 +15,9 @@
     granite_red: { n: "Granite — ruby red", c: "#7a2f2b", p: PT.granite, s: 0.6, g: 0.7 },
     granite_white: { n: "Granite — moon white", c: "#d9d6cf", p: PT.granite, s: 0.6, g: 0.65 },
     granite_green: { n: "Granite — hassan green", c: "#2f4a3c", p: PT.granite, s: 0.6, g: 0.7 },
+    granite_blue: { n: "Granite — blue pearl", c: "#2c3b55", p: PT.granite, s: 0.6, g: 0.75 }, granite_pink: { n: "Granite — rosy pink", c: "#b88d84", p: PT.granite, s: 0.6, g: 0.65 },
+    granite_gold: { n: "Granite — kashmir gold", c: "#b99c62", p: PT.granite, s: 0.6, g: 0.65 }, granite_brown: { n: "Granite — coffee brown", c: "#3e2b23", p: PT.granite, s: 0.6, g: 0.7 },
+    granite_lakha: { n: "Granite — lakha red", c: "#93433a", p: PT.granite, s: 0.6, g: 0.7 }, granite_sira: { n: "Granite — sira grey", c: "#8d8f90", p: PT.granite, s: 0.6, g: 0.6 },
     marble_white: { n: "Marble — Makrana white", c: "#f0eeea", p: PT.marble, s: 0.8, g: 0.6 },
     marble_italian: { n: "Marble — Italian (statuario look)", c: "#ebe8e2", p: PT.marble, s: 1.2, g: 0.75 },
     marble_beige: { n: "Marble — beige (botticino look)", c: "#dccfb8", p: PT.marble, s: 0.8, g: 0.65 },
@@ -79,7 +82,7 @@
       veneer: { n: "Veneer / laminate panelling", th: 18, z1: null, look: "veneer_oak", key: "wall_panel", looks: ["veneer_oak", "veneer_walnut", "wood_teak", "wood_dark", "laminate_walnut", "laminate_grey", "panel_cane"] },
       upholstered: { n: "Upholstered / 3D panels", th: 30, z1: null, look: "panel_upholstered", key: "wall_panel", looks: ["panel_upholstered", "panel_3d_white", "fabric_beige", "fabric_green", "leather_tan"] },
       wallpaper: { n: "Wallpaper", th: 2, z1: null, look: "wallpaper_beige", key: "wallpaper", looks: ["wallpaper_beige", "wallpaper_grey", "paint_texture"] },
-      granite: { n: "Granite / marble cladding", th: 25, z1: null, look: "granite_black", key: "stone_veneer", looks: ["granite_black", "granite_tan", "granite_grey", "granite_white", "marble_white", "marble_italian", "marble_beige", "marble_black", "quartz_white"] },
+      granite: { n: "Granite / marble cladding", th: 25, z1: null, look: "granite_black", key: "stone_veneer", looks: ["granite_black", "granite_tan", "granite_grey", "granite_white", "granite_red", "granite_lakha", "granite_green", "granite_blue", "granite_pink", "granite_gold", "granite_brown", "granite_sira", "marble_white", "marble_italian", "marble_beige", "marble_black", "quartz_white"] },
       mirrorpanel: { n: "Mirror / glass panelling", th: 10, z1: null, look: "mirror", key: "wall_mirror", looks: ["mirror", "glass_bronze", "glass_frosted", "glass_fluted", "glass_tint"] }
     });
   }

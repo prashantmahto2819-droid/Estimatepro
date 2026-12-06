@@ -276,7 +276,18 @@
     [/engineer|technician|driller|diver|supervisor|surveyor|foreman/i, "labour", "Labour"],
     [/explosive|detonator|gelatin/i, "demo", "Blasting"], [/insulation|polystyrene|\bpuf\b|pu spray|thermocol/i, "wproof", "Insulation"],
     [/pigment|colou?r/i, "paint", "Colour / pigment"], [/bamboo|ballies|bally|challies|sticks|fascines/i, "wood", "Bamboo / ballies"],
-    [/\bsheet\b|thick\b|\bmm\b.*thick/i, "flat", "Sheet / plate"], [/coal|charcoal|cowdung|bhusa|manure/i, "heap", "Bulk material"]
+    [/\bsheet\b|thick\b|\bmm\b.*thick/i, "flat", "Sheet / plate"], [/coal|charcoal|cowdung|bhusa|manure/i, "heap", "Bulk material"],
+    [/\bclips?\b|\bpins?\b|catch|pivot|spring|stays?\b|cramp|\bties?\b|wedge|wheel|bearing|kickers|soldier|corner|shoulder|carrier|\bcone\b|foot ?rests?|cat.?s eye|spigot|inlet connection|\btubes?\b|shelf|chajja|\blid\b/i, "bolt", "Hardware and small parts"],
+    [/glazier|mistry|\bman\b|bandhani|finisher/i, "labour", "Labour"],
+    [/roller|truck|breaker|broom|cooker|bed master|tipper/i, "machine", "Machinery / hire"],
+    [/bajri|\bmud\b|silica|sludge|\blead\b/i, "heap", "Bulk material"],
+    [/glue|ammonia|plasticizer|release agent|sealer|shellac|crystalline|sodium|chlorpyriphos|lindane|zyco|elastobar|\bzmb\b|\bwater\b|brush|sundries|radiation/i, "chem", "Chemicals / sundries"],
+    [/modular|\bbell\b|buzzer|sounder|sensor|keypad|micro ?phone|voice|\bmcb\b|spmcb|\bka\b|gauge|digital|addressable|response indicator/i, "board", "Electrical accessory"],
+    [/\butp\b|\bcat ?6\b|2-core|strand|sheathing duct/i, "cable", "Cable"], [/suspender|tightner|guard|funnel|tyres?/i, "bolt", "Hardware and small parts"],
+    [/khal+asi|lineman|officer|personnel|welder/i, "labour", "Labour"], [/spreader|ripper|rotavator|blower|equipment/i, "machine", "Machinery / hire"],
+    [/fines|bentonite|filter media|\bsalt\b|seeds/i, "heap", "Bulk material"], [/geo ?grids?|geonets?|fabric|mattress/i, "geo", "Geosynthetics"],
+    [/surfacing|milled/i, "road", "Road layers"], [/accelerator|pesticide|solder|seal\b/i, "chem", "Chemicals / sundries"], [/traffic cones?/i, "sign", "Sign / marking"],
+    [/basic price|^add |^deduct|credit/i, "misc", "Rate adjustment"]
   ];
   var UNIT = { cum: "concrete", sqm: "floor", metre: "pipe", m: "pipe", rm: "pipe", each: "misc", no: "misc", kg: "steel", quintal: "steel", point: "wiring" };
   /* the exact product inside a kind: Indian / European WC, pillar / bib / stop cock, tube / street / flood light … */
