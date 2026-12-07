@@ -52,7 +52,7 @@ in vec4 vC;
 in float vI;
 in vec3 vM;
 uniform vec3 uSun,uEye,uSunCol,uSky,uGnd,uHor;
-uniform float uSel,uCut,uShadow,uSMs,uStyle,uFog,uAmb,uHead,uXr,uSecFill,uTm,uFogK;
+uniform float uSel,uCut,uShadow,uSMs,uStyle,uFog,uAmb,uHead,uXr,uSecFill,uTm,uFogK,uRain;
 uniform vec3 uSecCol;
 uniform vec4 uBox;
 uniform vec4 uPL[32];   /* light fittings: xyz + strength */
@@ -212,6 +212,7 @@ void main(){
   vec3 col=vC.rgb;
   float alpha=vC.a;
   float pat=vM.x, sz=vM.y, gloss=vM.z;
+  float flowD=-1.0; if(pat>18.5 && pat<19.5){ flowD=floor((gloss-0.45)*10.0+0.01); pat=17.0; gloss=0.85; }   /* running water: drawn as water, with bright bands that travel the way it flows (0 down, 1 +x, 2 -x, 3 +y, 4 -y) */
   if(pat>17.5 && pat<18.5){ pat=0.0; sz=1.0; gloss=0.3; }   /* wheel: the slots hold its offsets from the axle, not a pattern */
 
   /* optionally linearize input color */
@@ -352,6 +353,13 @@ void main(){
     col=mix(col,uHor,clamp(f,0.0,0.6));
   }
 
+  if(flowD>-0.5){ float s_=flowD<0.5 ? vP.z : (flowD<2.5 ? vP.x*(flowD<1.5?-1.0:1.0) : vP.y*(flowD<3.5?-1.0:1.0));
+    float ph=fract(s_*0.3+uTm*1.25), b=smoothstep(0.0,0.22,ph)*(1.0-smoothstep(0.42,0.7,ph)); col=mix(col,vec3(0.5,0.88,1.0),0.7*b)+vec3(0.08,0.16,0.2)*b; }
+  if(uRain>0.5){   /* rain: everything wet and duller, streaks falling across the picture */
+    col=mix(col*0.74,vec3(dot(col,vec3(0.333)))*0.74,0.28);
+    vec2 rp=vec2(gl_FragCoord.x+gl_FragCoord.y*0.14,gl_FragCoord.y); float cx_=floor(rp.x/2.6), off=fract(sin(cx_*91.7)*4375.5)*700.0, yy=(rp.y+uTm*1100.0+off)/85.0;
+    float h_=fract(sin(dot(vec2(cx_,floor(yy)),vec2(12.9898,78.233)))*43758.5453), fy=fract(yy);
+    if(h_>0.9) col=mix(col,vec3(0.84,0.88,0.92),0.3*smoothstep(0.0,0.25,fy)*(1.0-smoothstep(0.45,1.0,fy))); }
   fragColor=vec4(col,alpha*uXr);
 }`;
 
@@ -1231,7 +1239,7 @@ void main(){
     if(step==0) t1=t;
     vec3 e1=texelFetch(uTri,tx(h*5+1),0).xyz, e2=texelFetch(uTri,tx(h*5+2),0).xyz; vec4 m=texelFetch(uTri,tx(h*5+3),0), m2=texelFetch(uTri,tx(h*5+4),0);
     vec3 P=ro+rd*t, N=normalize(cross(e1,e2)); if(dot(N,rd)>0.0) N=-N;
-    int pat=int(m.w+0.5); float gloss=m2.y; vec3 alb=toLin(m.rgb);
+    int pat=int(m.w+0.5); float gloss=m2.y; if(pat==19){ pat=17; gloss=0.85; }   /* running water: plain water in a still picture */ vec3 alb=toLin(m.rgb);
     if(pat==12){ T*=mix(vec3(1.0),alb,0.35)*0.9; ro=P+rd*0.002; continue; }   /* glass: the ray goes on, a little tinted */
     if(pat==16){ L+=T*alb*2.5; break; }   /* lamp / LED */
     if(pat==17){ T*=vec3(0.55,0.68,0.72); ro=P+N*0.002; rd=reflect(rd,N); b++; if(b>uBounce) break; continue; }   /* water: mirror */
@@ -1609,7 +1617,7 @@ P.prototype.render=function(pick){
   gl.uniform3fv(u.uHor,lt.hor||[0.75,0.78,0.82]);
   gl.uniform1f(u.uSel,this.sel);
   gl.uniform1f(u.uCut,this.cut);
-  if(this._tmLoc===undefined) this._tmLoc=gl.getUniformLocation(this.mp,'uTm'); gl.uniform1f(this._tmLoc,this.play?((this._playT||0)%600):0);
+  if(this._tmLoc===undefined) this._tmLoc=gl.getUniformLocation(this.mp,'uTm'); gl.uniform1f(this._tmLoc,this.play?((this._playT||0)%600):0); if(this._rnLoc===undefined) this._rnLoc=gl.getUniformLocation(this.mp,'uRain'); gl.uniform1f(this._rnLoc,this.rain?1:0);
   if(this._sfLoc===undefined) this._sfLoc=gl.getUniformLocation(this.mp,'uSecFill'); gl.uniform1f(this._sfLoc,(this.cut<1e7||this.box)&&this.secFill!==false&&!this.xray?1:0); if(this._secCLoc===undefined) this._secCLoc=gl.getUniformLocation(this.mp,"uSecCol"); gl.uniform3fv(this._secCLoc,this.secCol||[0.46,0.42,0.40]);
   gl.uniform4f(u.uBox,-1e9,1e9,-1e9,1e9); gl.uniform1f(u.uXr,1.0);   /* the ground is never cut or made see-through */
   gl.uniform1f(u.uShadow,this.shadows?1:0);

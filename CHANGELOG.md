@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z181
+- Running-water looks (flow_down / flow_xp / flow_xm / flow_yp / flow_ym, pattern 19): water with travelling bands, animated by the Play clock.
+- Rain: View3D.rain (wet look + streaks), switch in the walkthrough panel, `rain: true` on a scene for the scenes tour and Smooth export.
+
 ## 2026.11.21-z180
 - Export for Blender: decor assets (trees, plants, people, vehicles, light posts) exported as stand-ins (standins.glb + scene.json standins); render_ep.py replaces them with models from a library folder by name. Not yet run in Blender.
 

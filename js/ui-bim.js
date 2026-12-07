@@ -367,7 +367,7 @@
           return;
         }
       }
-      var sc = (bim(ed).scenes || []).map(function (x) { return x.view; }).filter(function (x) { return x && x.t; }), g0 = v.getView(), keys;
+      var scAll = (bim(ed).scenes || []).filter(function (x) { return x.view && x.view.t; }), sc = scAll.map(function (x) { return x.view; }), g0 = v.getView(), keys, rain0 = !!v.rain;
       if (sc.length >= 2) keys = [g0].concat(sc); else { keys = []; for (var qi = 0; qi <= 8; qi++) keys.push({ t: g0.t.slice(), yaw: g0.yaw + qi * Math.PI / 4, pitch: Math.max(0.18, Math.min(0.6, g0.pitch)), dist: g0.dist }); }
       var per = Math.max(1500, (+(bim(ed).sceneSec) || 3.5) * 1000), T0 = performance.now(), run = C.v3tour = {}; btn("tour", true); v.spin = false;
       say(sc.length >= 2 ? "Tour through " + sc.length + " saved scenes. Press Tour again to stop." : "Tour: once round the model. Save views in 🎬 Scenes to make your own route.");
@@ -376,8 +376,9 @@
       run.Ttot = (keys.length - 1) * per / 1000;
       run.apply = function (tS) { var e = Math.max(0, tS * 1000 / per), i = Math.floor(e); if (i >= keys.length - 1) { v.setView(keys[keys.length - 1]); return; }
         var k = sc.length >= 2 ? ease(e - i) : e - i, A0 = keys[i], B0 = keys[i + 1];
+        if (sc.length >= 2) { var scN = scAll[Math.min(scAll.length - 1, k < 0.5 ? Math.max(0, i - 1) : i)]; v.rain = rain0 || !!(scN && scN.rain); }   /* a scene can be marked as a rain scene */
         v.setView({ t: [lerp(A0.t[0], B0.t[0], k), lerp(A0.t[1], B0.t[1], k), lerp(A0.t[2], B0.t[2], k)], yaw: ang(A0.yaw, B0.yaw, k), pitch: lerp(A0.pitch, B0.pitch, k), dist: lerp(A0.dist, B0.dist, k) }); };
-      run.finish = function () { C.v3tour = null; btn("tour", false); };
+      run.finish = function () { C.v3tour = null; v.rain = rain0; btn("tour", false); };
       if (C.v3manualTour) { C.v3manualTour = false; return; }
       (function step() {
         if (C.v3tour !== run || !C.v3 || C.v3.dead) return;
@@ -536,6 +537,7 @@
         "<div style='border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px'><b class='small'>2. Smooth export</b> <span class='muted small'>— every picture made one by one, then joined: always smooth, any PC (takes longer)</span><div class='row' style='gap:4px;flex-wrap:wrap;margin-top:4px'>" +
         [["hd", "HD 720p — quick"], ["fhd", "Full HD — good"], ["best", "Full HD — best (soft shadows, rounded edges)"]].map(function (q) { var cq = b.camExpQ || "fhd"; return "<button type='button' class='btn " + (cq === q[0] ? "pri" : "ghost") + " sm' data-v3wexq='" + q[0] + "'>" + q[1] + "</button>"; }).join("") + "</div>" +
         "<button type='button' class='btn pri sm' style='margin-top:6px' data-v3wexp='1'>🎞 Smooth export (MP4" + (mus !== "none" ? " with music" : "") + ")</button></div>" +
+        "<label class='small' style='display:block;margin-top:6px'><input type='checkbox' data-v3wrain='1'" + (C.v3 && C.v3.rain ? " checked" : "") + "> 🌧 Rain (wet look and falling rain; running water moves while ▶ Play is on)</label>" +
         "<div style='border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px'><b class='small'>3. Final render in Blender</b> <span class='muted small'>— highest quality, made outside this app with the free Blender (Cycles / EEVEE). Saves a zip with the model, cameras, walkthrough and ready .bat files.</span><br>" +
         "<button type='button' class='btn sec sm' style='margin-top:6px' data-v3wbl='1'>📦 Export for Blender (zip)</button></div>" +
         "<p class='muted small' style='margin:6px 0 0'>Both save an MP4 / video file when done. For the live one keep this window in front; the smooth export can be stopped at any time and keeps what is made.</p>";
@@ -691,6 +693,7 @@
       if (ds.v3style && C.v3) { C.v3.style = +t.value; C.v3.dirty = true; return; }
       if (ds.v3sky) { setBim(ed, function (x) { x.sky = Object.assign({}, x.sky || {}, { kind: t.value }); }, "Sky"); applySky(ed, C); showPop(ed, C); return; }
       if (ds.v3skyrot || ds.v3skyhz) { var sl = C.skyLive || {}; C.skyLive = null; setBim(ed, function (x) { x.sky = Object.assign({}, x.sky || {}, sl); }, "Sky"); applySky(ed, C); return; }
+      if (ds.v3wrain && C.v3) { C.v3.rain = !!t.checked; if (t.checked) C.v3.play = true; C.v3.dirty = true; return; }
       if (ds.v3wmus) { setBim(ed, function (x) { x.camMusic = t.value; }, "Walkthrough"); if (C.musPrev) { C.musPrev.stop(0.4); C.musPrev = null; } showPop(ed, C); return; }
       if (ds.v3wmfile && t.files && t.files[0]) { var mfF = t.files[0]; if (mfF.size > 40e6) { U.toast("That file is too big (over 40 MB)"); return; } EP.walkMusic.add(mfF).then(function (id) { return EP.walkMusic.list().then(function (l) { C.musList = l; setBim(ed, function (x) { x.camMusic = id; }, "Walkthrough"); showPop(ed, C); U.toast("Music added on this device: " + mfF.name); }); }).catch(function () { U.toast("Couldn't keep that music on this device"); }); return; }
       if (ds.v3skyfile && t.files && t.files[0]) { var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var kk = Math.min(1, 2048 / im.naturalWidth), cw = Math.max(2, Math.round(im.naturalWidth * kk)), ch = Math.max(2, Math.round(im.naturalHeight * kk)), cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; cv.getContext("2d").drawImage(im, 0, 0, cw, ch); var src = cv.toDataURL("image/jpeg", 0.8); setBim(ed, function (x) { x.sky = Object.assign({}, x.sky || {}, { kind: "pic", src: src, pano: cw / ch >= 1.9 }); }, "Background picture"); applySky(ed, C); showPop(ed, C); }; im.onerror = function () { U.toast("This picture could not be read"); }; im.src = fr.result; }; fr.readAsDataURL(t.files[0]); return; }
