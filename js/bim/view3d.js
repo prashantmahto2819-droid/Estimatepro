@@ -342,11 +342,14 @@ void main(){
   /* selection highlight */
   if(uSel>0.5 && abs(vI-uSel)<0.5) col=mix(col,vec3(0.2,0.6,1.0),0.35);
 
-  /* fog */
+  /* Photo look: a light colour grade — a little more contrast and colour, as a camera picture has (before the haze, so far parts stay soft) */
+  if(uPhoto>0.5 && uStyle<0.5){ float lg=dot(col,vec3(0.2126,0.7152,0.0722)); col=mix(vec3(lg),col,1.07); col=clamp((col-0.5)*1.06+0.5,0.0,1.0); }
+
+  /* fog: air haze, slightly blue like real aerial distance, never a white-out */
   if(uFog>0.5){
     float d=length(vP-uEye);
     float f=1.0-exp(-d*d*uFogK);
-    col=mix(col,uHor,clamp(f,0.0,0.85));
+    col=mix(col,mix(uHor,uSky,0.22),clamp(f,0.0,0.6));
   }
 
   fragColor=vec4(col,alpha*uXr);
@@ -1344,7 +1347,7 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
   gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
-  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uAper'),this._ptAper||0); { const fr=Math.max(120,this.walk?120:(this.dist||120),(this.R||0)*1.2); gl.uniform1f(U('uFogK'),!this.fog?0:0.00004*Math.pow(120/fr,2)); } gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
+  gl.uniform2f(U('uRes'),w,h); gl.uniform1i(U('uFrame'),frame); gl.uniform1i(U('uBounce'),bounces||3); gl.uniform1f(U('uBevel'),this._ptBevel==null?0.015:this._ptBevel); gl.uniform1f(U('uAper'),this._ptAper||0); { const fr=Math.max(120,this.walk?120:(this.dist||120),(this.R||0)*1.2); gl.uniform1f(U('uFogK'),!this.fog?0:0.000015*Math.pow(120/fr,2)); } gl.uniform1f(U('uSunR'),0.6*Math.PI/180*2.2);
   gl.uniform1f(U('uExpo'),(this._ptExpo||1)*(this.expo||1)*(this.walk?1.3:0.85));
   { const L=(this.lightsOn===false?[]:(this.lights||[])), e=m.eye, near=L.map(function(l){ return {l:l,d:(l[0]-e[0])*(l[0]-e[0])+(l[1]-e[1])*(l[1]-e[1])+(l[2]-e[2])*(l[2]-e[2])}; }).sort(function(a,b){ return a.d-b.d; }).slice(0,16);
     const lp=new Float32Array(64), lc=new Float32Array(48); near.forEach(function(x,i){ lp[i*4]=x.l[0]; lp[i*4+1]=x.l[1]; lp[i*4+2]=x.l[2]; lp[i*4+3]=(x.l[3]==null?1:x.l[3])*(self0n?1.0:0.6); const c=x.l[4]||[1,0.9,0.72]; lc[i*3]=c[0]; lc[i*3+1]=c[1]; lc[i*3+2]=c[2]; });
@@ -1609,7 +1612,7 @@ P.prototype.render=function(pick){
   gl.uniform1f(u.uShadow,this.shadows?1:0);
   gl.uniform1f(u.uSMs,this.smSize);
   gl.uniform1f(u.uStyle,this.style);
-  gl.uniform1f(u.uFog,this.fog?1:0); { const fr=Math.max(120,this.walk?120:(this.dist||120), (this.R||0)*1.2); gl.uniform1f(u.uFogK,0.00004*Math.pow(120/fr,2)); }   /* haze thins out for big sites (mines, roads) so far views stay clear */
+  gl.uniform1f(u.uFog,this.fog?1:0); { const fr=Math.max(120,this.walk?120:(this.dist||120), (this.R||0)*1.2); gl.uniform1f(u.uFogK,0.000015*Math.pow(120/fr,2)); }   /* haze thins out for big sites (mines, roads) so far views stay clear */
   { const L=this.lights||[], t=this.walk&&this.we?this.we:this.t, near=L.map(function(l){return{l:l,d:(l[0]-t[0])*(l[0]-t[0])+(l[1]-t[1])*(l[1]-t[1])+(l[2]-t[2])*(l[2]-t[2])};}).sort(function(a,b){return a.d-b.d;}).slice(0,32), arr=new Float32Array(128);
     const arc=new Float32Array(96); near.forEach(function(x,i){ arr[i*4]=x.l[0]; arr[i*4+1]=x.l[1]; arr[i*4+2]=x.l[2]; arr[i*4+3]=x.l[3]==null?1:x.l[3]; const c=x.l[4]||[1,0.9,0.72]; arc[i*3]=c[0]; arc[i*3+1]=c[1]; arc[i*3+2]=c[2]; });
     if(!this._plcLoc) this._plcLoc=gl.getUniformLocation(this.mp,'uPLc'); gl.uniform3fv(this._plcLoc,arc);

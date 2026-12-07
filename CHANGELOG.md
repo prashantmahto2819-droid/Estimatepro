@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.12.07-z177
+- view3d: fog density 0.00004 → 0.000015 (live view and path tracer), fog capped at 0.6 (was 0.85), fog colour mix(uHor, uSky, 0.22) — aerial blue, no white-out on mine / road sites.
+- view3d main FS: Photo look colour grade (saturation 1.07, contrast 1.06) before the fog.
+- dsmodel look `water`: PT.water (ripples, reflection, SSR) #3f6e72 instead of PT.glass with alpha 0.55.
+
 ## 2026.11.21-z176
 - Scenes tour exposes run.apply / Ttot / finish (as the camera-path tour does); smoothExport uses it when the drawing has no rooms / camera path. view3d _playFix: a fixed clock for moving vehicles during frame-by-frame export. Friendlier message for drawings without rooms.
 

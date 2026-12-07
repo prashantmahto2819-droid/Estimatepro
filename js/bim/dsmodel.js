@@ -16,7 +16,7 @@
   B.TYPES.dsmodel = 1; B.EXT = B.EXT || {};
   B.MAP = B.MAP || {}; if (!B.MAP.steel_struct) B.MAP.steel_struct = { q: /structural steel|fabricat.*steel|steel work.*(truss|shed|built.?up)/i };
   Object.assign(B.LOOKS, {
-    water: { n: "Water", c: "#4f8fc0", p: B.PT.glass, g: 0.9, a: 0.55 }, earth: { n: "Earth fill", c: "#8c7356", p: B.PT.soil, g: 0.02 },
+    water: { n: "Water", c: "#3f6e72", p: B.PT.water, g: 0.88 }, earth: { n: "Earth fill", c: "#8c7356", p: B.PT.soil, g: 0.02 },
     steel_member: { n: "Structural steel", c: "#5f6b75", p: B.PT.plain, g: 0.45 }, rebar_steel: { n: "Reinforcement", c: "#7a4a2a", p: B.PT.plain, g: 0.4 },
     /* mines: overburden dumps, coal, haul roads, slope drainage */
     ob_grey: { n: "OB dump — grey shale / sandstone", c: "#837c72", p: B.PT.soil, s: 3, g: 0.02 }, ob_dark: { n: "OB dump — dark carbonaceous shale", c: "#5c5750", p: B.PT.soil, s: 3, g: 0.02 },
