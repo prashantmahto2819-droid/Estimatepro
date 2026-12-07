@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z177
+- 3D haze: the strength now follows the size of the whole model (it used only the camera distance), and its ceiling is lower. Far dumps and buildings on large sites keep their colours in close-up views, walkthroughs and exports.
+
 ## 2026.11.21-z176
 - Scenes tour exposes run.apply / Ttot / finish (as the camera-path tour does); smoothExport uses it when the drawing has no rooms / camera path. view3d _playFix: a fixed clock for moving vehicles during frame-by-frame export. Friendlier message for drawings without rooms.
 
