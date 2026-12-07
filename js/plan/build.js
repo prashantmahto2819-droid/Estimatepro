@@ -158,6 +158,24 @@
         if (/kitchen$|^ckitchen|^hkitchen|^hall_kit/.test(r.key)) { var pk = piecesOf(r).filter(function (p) { var q = other(p, r); return q && /^(dining|serve|din_hall|restaurant|mess)$/.test(q.key) && p !== (accessOf[r.uid] || {}).p; })[0]; if (pk) { var ok = { w: house ? 1000 : 1500, h: 2100, sill: 0, preset: "OP", kind: "opening" }, c3 = placeOn(pk, ok.w / 1000, "m"); if (c3 != null) hostAdd("opening", pk, c3, ok, r); } }
         if (r.key === "utility" || r.key === "dish") { var pu = piecesOf(r).filter(function (p) { return !other(p, r); })[0], du = preset("d", "D2"), c4 = pu && placeOn(pu, du.w / 1000, "b"); if (c4 != null) hostAdd("door", pu, c4, du, r); }
       });
+      /* nobody may be shut out: every room must be reachable on foot from the main door without going outside. Each room got one door above (on its most
+         public neighbour) and the room with the main door got none, so a front block (living + dining) could end up with no way into the passage behind it.
+         Walk the door links from the main-door room and, while any room is left out, put a door between a reached room and an unreached one — on a passage /
+         corridor where that is possible, else on the longest shared wall. */
+      if (mainDoor) {
+        var nodeOk = function (r) { var s3 = sp(r); return !r.fill && !(s3 && s3.open); }, link = {}, lk = function (a, b) { (link[a.uid] = link[a.uid] || []).push(b); (link[b.uid] = link[b.uid] || []).push(a); };
+        rooms.forEach(function (r) { var ac = accessOf[r.uid]; if (ac && ac.q) lk(r, ac.q); });
+        for (var guardC = 0; guardC < 24; guardC++) {
+          var reach = {}, qq = [mainDoor.room]; reach[mainDoor.room.uid] = 1; while (qq.length) { var cr = qq.pop(); (link[cr.uid] || []).forEach(function (n) { if (!reach[n.uid]) { reach[n.uid] = 1; qq.push(n); } }); }
+          if (!rooms.some(function (r) { return nodeOk(r) && !reach[r.uid]; })) break;
+          var cands = pieces.filter(function (p) { return p.kind === "wall" && p.s1 && p.s2 && nodeOk(p.s1) && nodeOk(p.s2) && (!!reach[p.s1.uid]) !== (!!reach[p.s2.uid]) && (p.b - p.a) >= 1.0 && !(p.s1.parent || p.s2.parent); })
+            .sort(function (x, y) { var pub = function (p) { return [p.s1, p.s2].some(function (r) { return r.corr || r.pass || (sp(r) && sp(r).circ); }) ? 0 : 1; }, wet = function (p) { return [p.s1, p.s2].some(function (r) { return sp(r) && sp(r).wet; }) ? 1 : 0; }; return wet(x) - wet(y) || pub(x) - pub(y) || (y.b - y.a) - (x.b - x.a); });
+          var doneC = false;
+          for (var ci = 0; ci < cands.length && !doneC; ci++) { var pc2 = cands[ci], oc = preset("d", des.roomDoor || "D2"), cc2 = placeOn(pc2, oc.w / 1000, "a"); if (cc2 == null) continue;
+            var inR = reach[pc2.s1.uid] ? pc2.s2 : pc2.s1; hostAdd("door", pc2, cc2, oc, inR); lk(pc2.s1, pc2.s2); doneC = true; }
+          if (!doneC) break;
+        }
+      }
       /* the room the main door opens into also opens on to the rest of the house (living → dining / lobby / passage), else it is a dead end */
       rooms.forEach(function (r) { if (accessOf[r.uid] === "out" && r.inst && r.inst.main) { var pin = piecesOf(r).filter(function (p) { var q = other(p, r); return q && (p.b - p.a) >= 1.3 && !/^(toilet|bath|wc|store|stair|lift|duct|utility)/.test(q.key || "") && !(sp(q) && (sp(q).wet || sp(q).stair || sp(q).open)); })
           .sort(function (a, b) { var ra = /dining|lobby|lounge|foyer|corr|pass/.test(other(a, r).key || "") || other(a, r).pass ? 0 : 1, rb = /dining|lobby|lounge|foyer|corr|pass/.test(other(b, r).key || "") || other(b, r).pass ? 0 : 1; return ra - rb || (b.b - b.a) - (a.b - a.a); })[0];

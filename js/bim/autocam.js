@@ -66,10 +66,13 @@
       stairs.push({ e: st, from: L0.id, to: nx.id, foot: foot, pts: cs, head: head, polys: polys, u: s0.u, n: G.perp(s0.u) }); });
     /* walking to the foot of a stair must not cross its flights: go round them on the near side */
     var crosses = function (a, b, polys) { for (var t = 0.05; t < 0.96; t += 0.05) { var p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (var i = 0; i < polys.length; i++) if (G.inPoly(p, polys[i])) return true; } return false; };
-    var toFoot = function (st) { var P0 = out[out.length - 1]; if (!P0 || !crosses(P0, st.foot, st.polys)) { push(st.foot); return; }
+    var toFoot = function (st, stRm) { var P0 = out[out.length - 1]; if (!P0 || !crosses(P0, st.foot, st.polys)) { push(st.foot); return; }
       var lo = 1e18, hi = -1e18; st.polys.forEach(function (P) { P.forEach(function (q) { var l = G.dot(G.sub(q, st.foot), st.n); lo = Math.min(lo, l); hi = Math.max(hi, l); }); });
       var side = G.dot(G.sub(P0, st.foot), st.n) >= (lo + hi) / 2 ? 1 : -1, lat = side > 0 ? hi + 800 : lo - 800, ax = G.dot(G.sub(P0, st.foot), st.u);
-      push(G.add(G.add(st.foot, G.mul(st.u, ax)), G.mul(st.n, lat))); push(G.add(G.add(st.foot, G.mul(st.u, -900)), G.mul(st.n, lat))); push(G.add(st.foot, G.mul(st.u, -900))); push(st.foot); };
+      var det = [G.add(G.add(st.foot, G.mul(st.u, ax)), G.mul(st.n, lat)), G.add(G.add(st.foot, G.mul(st.u, -900)), G.mul(st.n, lat)), G.add(st.foot, G.mul(st.u, -900))];
+      /* the way round must stay inside the stair's own room — in a stair well as wide as the flights there is no room to go round, so walk straight to the foot */
+      if (stRm && det.some(function (q) { return !G.inPoly(q, stRm.pts) || edgeDist(q, stRm.pts) < 250; })) { push(st.foot); return; }
+      det.forEach(push); push(st.foot); };
 
     var out = [], push = function (p) { var q = out[out.length - 1]; if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 80) out.push([Math.round(p[0]), Math.round(p[1]), 0]); };
     var seen = [], visitedRooms = 0, usedStairs = [];
@@ -84,7 +87,8 @@
       var holds = function (r, t) { while (t) { if (t === r) return true; var v = tree.get(t); t = v && v.p; } return false; };
       var through = function (ed) { var c = ed.c, near = ed.from === "a" ? c.pa : c.pb, far = ed.from === "a" ? c.pb : c.pa; return [near, c.c, far]; };
       function visit(r, tgt) {
-        push(inner(r.pts)); if (seen.indexOf(r) < 0) { seen.push(r); visitedRooms++; }
+        /* a stair well that the route is about to climb: no detour to its middle (that is on the flights) — straight to the foot of the stair */
+        if (!(r === tgt && (STAIRN.test(r.name || "") || area(r.pts) < 1.4e7))) push(inner(r.pts)); if (seen.indexOf(r) < 0) { seen.push(r); visitedRooms++; }
         var ks = kids(r), last = null; ks.forEach(function (k) { if (tgt && holds(k.r, tgt)) { last = k; return; }
           var w = through(k.ed); w.forEach(push); visit(k.r, null); w.slice().reverse().forEach(push); push(inner(r.pts)); });
         if (last) { through(last.ed).forEach(push); visit(last.r, tgt); }
@@ -98,7 +102,11 @@
     ext.forEach(function (c) { var r = c.a || c.b, sc = (/living|hall|drawing|lobby|foyer|verandah|sit.?out|porch|entr|reception|baithak/i.test(r.name || "") ? -4000 : 0) + (c.door && /shutter|rolling/i.test((c.door.kind || "") + (c.door.preset || "")) ? 2500 : 0) + Math.min(c.pa[1], c.pb[1]) * 0.6; if (!main || sc < main.sc) main = { c: c, sc: sc }; });
     var gRooms = byLv[g], startRoom = main ? (main.c.a || main.c.b) : gRooms.slice().sort(function (a, b) { return cen(a.pts)[1] - cen(b.pts)[1]; })[0];
     var outP = main ? (main.c.a ? main.c.pb : main.c.pa) : null, inP = main ? (main.c.a ? main.c.pa : main.c.pb) : null;
-    var lead = outP ? G.add(outP, G.mul(G.norm(G.sub(outP, inP)), 3500)) : null;
+    var lead = null;
+    if (outP) { /* start a few steps in front of the main door — but inside the compound: not beyond a boundary wall or gate */
+      var dirL = G.norm(G.sub(outP, inP)), far = 3500;
+      for (var sL = 300; sL <= 3500; sL += 150) { var qL = G.add(outP, G.mul(dirL, sL)), hit = false; for (var wi = 0; wi < walls.length; wi++) { var wL = walls[wi]; if (wL.a && wL.b && segDist(qL, wL.a, wL.b) < (wL.th || 230) / 2 + 450) { hit = true; break; } } if (hit) { far = sL - 150; break; } }
+      lead = G.add(outP, G.mul(dirL, Math.max(300, far))); }
     var nextStair = function (L) { return stairs.filter(function (s) { return s.from === L; })[0]; };
     var st = nextStair(g), stRoomG = st ? roomAt(st.foot, g) || roomAt(st.pts[0], g) : null;
     if (!lead) { var ys = startRoom.pts.map(function (q) { return q[1]; }), xs = startRoom.pts.map(function (q) { return q[0]; }), lowY = Math.min.apply(null, ys), mx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2; lead = [mx, lowY - 3500]; outP = [mx, lowY - 600]; }
@@ -107,10 +115,13 @@
     /* rooms on the ground floor that open only to the outside: walk round the outside to each */
     var leftOut = tg.outsideDoors.filter(function (c) { var r = c.a || c.b; return seen.indexOf(r) < 0; });
     if (leftOut.length && !(st && stRoomG && tg.tree.has(stRoomG))) {
-      if (main) { push(inP); push(main.c.c); push(outP); }
+      if (main) { var backR = startRoom; push(inner(backR.pts)); push(inP); push(main.c.c); push(outP); }
       var cur = outP || out[out.length - 1];
-      leftOut.sort(function (a, b) { return ringPos(a.a ? a.pb : a.pa) - ringPos(b.a ? b.pb : b.pa); }).forEach(function (c) { var r = c.a || c.b; if (seen.indexOf(r) >= 0) return; var o = c.a ? c.pb : c.pa, i = c.a ? c.pa : c.pb;
-        aroundOutside(cur, o).forEach(push); push(o); push(c.c); push(i); var sub = tour(g, i, r, null); push(i); push(c.c); push(o); cur = o; });
+      /* which outside door leads to the stair? that part is walked last, ending at the stair, so the route can carry on upstairs */
+      var reachFrom = function (r0) { var S = [r0], st2 = [r0]; while (st2.length) { var x = st2.pop(); conns.forEach(function (c) { if (c.L !== g || !c.a || !c.b) return; var y = c.a === x ? c.b : c.b === x ? c.a : null; if (y && S.indexOf(y) < 0) { S.push(y); st2.push(y); } }); } return S; };
+      var holdsStair = function (c) { return !!(st && stRoomG && reachFrom(c.a || c.b).indexOf(stRoomG) >= 0); };
+      leftOut.sort(function (a, b) { return (holdsStair(a) ? 1 : 0) - (holdsStair(b) ? 1 : 0) || ringPos(a.a ? a.pb : a.pa) - ringPos(b.a ? b.pb : b.pa); }).forEach(function (c) { var r = c.a || c.b; if (seen.indexOf(r) >= 0) return; var o = c.a ? c.pb : c.pa, i = c.a ? c.pa : c.pb, toSt = holdsStair(c);
+        aroundOutside(cur, o).forEach(push); push(o); push(c.c); push(i); var sub = tour(g, i, r, toSt ? stRoomG : null); if (toSt) return; push(i); push(c.c); push(o); cur = o; });
     }
     /* up the stairs, floor by floor */
     /* a stair that starts outside (temple, outside stair): back out through the main door and round to its foot */
@@ -119,7 +130,7 @@
     while ((st = nextStair(L)) && guard++ < 8) {
       var stR = roomAt(st.foot, L) || roomAt(st.pts[0], L); if (stR && out.length) { var last = out[out.length - 1]; if (!G.inPoly(last, stR.pts)) break; }
       if (!stR && L === g && main && roomAt(out[out.length - 1], g)) { push(inP); push(main.c.c); push(outP); }   /* an outside stair: out by the main door first */
-      toFoot(st); st.pts.forEach(push); push(st.head); usedStairs.push(st.e.id);
+      toFoot(st, stR); st.pts.forEach(push); push(st.head); usedStairs.push(st.e.id);
       var upR = roomAt(st.head, st.to) || roomAt(st.pts[st.pts.length - 1], st.to); if (!upR) break;
       var st2 = nextStair(st.to), stUp = st2 ? roomAt(st2.foot, st.to) || roomAt(st2.pts[0], st.to) : null;
       tour(st.to, st.head, upR, stUp); L = st.to; if (!st2 || !stUp) break;
