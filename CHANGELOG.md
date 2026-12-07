@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z178
+- Smooth export: no drawn outlines in the video, contact shade in corners (pair-sampled, flat faces stay clean), reflections at Full HD and Best.
+- Own material pictures can fade into another picture in soft patches (`mix`, `mixS`, `mixA` on a picture) — live view and path-traced render.
+
 ## 2026.11.21-z177
 - 3D haze: the strength now follows the size of the whole model (it used only the camera distance), and its ceiling is lower. Far dumps and buildings on large sites keep their colours in close-up views, walkthroughs and exports.
 

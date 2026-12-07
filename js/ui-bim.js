@@ -243,7 +243,7 @@
       enc.configure(vcfg);
       for (k = 0; k < N && !stop.s && !vErr; k++) {
         run.apply(Math.min(run.Ttot, k / fps), 1 / fps); v._playFix = v._playT = k / fps;
-        var r = v.renderImage(W, H, { samples: NS, ss: 1, noUrl: true, video: true, soft: q === "best", bevel: q === "best" });
+        var r = v.renderImage(W, H, { samples: NS, ss: 1, noUrl: true, video: true, soft: q === "best", bevel: q === "best", edges: false, ao: true, refl: q !== "hd" });
         var fr = new VideoFrame(r.canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) }); try { if (enc.state === "configured") enc.encode(fr, { keyFrame: k % (fps * 2) === 0 }); else vErr = vErr || new Error("encoder closed"); } catch (eE) { vErr = vErr || eE; } fr.close(); if (vErr) break;
         while (enc.state === "configured" && enc.encodeQueueSize > 3) await new Promise(function (res) { B.View3D.soon(res); });
         var now = performance.now(); if (now - lastPrev > 700) { lastPrev = now; var el = (now - t0) / 1000, left = el / (k + 1) * (N - k - 1), im = $("sx-img"), bar = $("sx-bar"); if (im) im.src = r.canvas.toDataURL("image/jpeg", 0.6); if (bar) bar.style.width = ((k + 1) / N * 100).toFixed(1) + "%";

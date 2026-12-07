@@ -89,7 +89,8 @@
      Up to 5 per drawing can be shown at once: each takes a picture slot of the 3D view (pattern 20 + slot). ----- */
   B.TEXSLOTS = [];
   B.regTex = function (d) {
-    var T = (d && d.bim && d.bim.texs) || {}, ids = Object.keys(T).slice(0, 8); B.TEXSLOTS = ids.map(function (id) { return T[id].src; }); B.TEXR = ids.map(function (id) { var t = T[id], wv = Math.max(50, t.w || 600); return [(+t.rot || 0) * Math.PI / 180, (+t.ox || 0) / wv, (+t.oy || 0) / wv]; });   /* turn and shift of each picture on the surface */
+    var T = (d && d.bim && d.bim.texs) || {}, ids = Object.keys(T).slice(0, 8); B.TEXSLOTS = ids.map(function (id) { return T[id].src; }); B.TEXM = ids.map(function (id) { var t = T[id], j = t.mix ? ids.indexOf(t.mix) : -1; return j < 0 ? [-1, 0, 0, 0] : [j, 1000 / Math.max(500, +t.mixS || 30000), Math.max(0, Math.min(1, t.mixA == null ? 0.5 : +t.mixA)), 1000 / Math.max(50, T[t.mix].w || 600)]; });   /* a picture that fades into another in soft patches (mix: other picture, mixS: patch size mm, mixA: its share) */
+    B.TEXR = ids.map(function (id) { var t = T[id], wv = Math.max(50, t.w || 600); return [(+t.rot || 0) * Math.PI / 180, (+t.ox || 0) / wv, (+t.oy || 0) / wv]; });   /* turn and shift of each picture on the surface */
     Object.keys(B.LOOKS).forEach(function (k) { if (/^tex_/.test(k) && ids.indexOf(k.slice(4)) < 0) delete B.LOOKS[k]; });
     ids.forEach(function (id, i) { var t = T[id]; B.LOOKS["tex_" + id] = { n: "My picture — " + t.name, c: t.avg || "#bdbdbd", p: 20 + i, s: Math.max(0.05, (t.w || 600) / 1000), g: t.g == null ? 0.25 : t.g }; });
   };

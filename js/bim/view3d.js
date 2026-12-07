@@ -61,6 +61,7 @@ uniform int uPLn;
 uniform float uPLk;
 uniform int uK;
 uniform sampler2D uSM;
+uniform vec4 uTxM[8];   /* a picture that fades into another one: partner slot (-1 none), 1 / patch size (m), share of the partner, 1 / partner width (m) */
 uniform vec3 uTxR[8];   /* turn (radians) and shift (in picture widths) of each picture */
 uniform sampler2D uTx0,uTx1,uTx2,uTx3,uTx4,uTx5,uTx6,uTx7;   /* the user's own material pictures (pattern 20…27) */
 uniform sampler2D uLS; uniform mat4 uLSm; uniform vec4 uLSp;   /* depth seen from the nearest ceiling light looking down, its matrix, its position (w = on) */
@@ -295,6 +296,8 @@ void main(){
   }
   if(pi>=20 && pi<28){ int ti=pi-20; vec3 tr=uTxR[min(ti,7)]; float tc=cos(tr.x), ts=sin(tr.x); vec2 tq=uv+tr.yz; uv=vec2(tq.x*tc-tq.y*ts,tq.x*ts+tq.y*tc); vec3 t=txS(ti,uv);
     vec3 aT=abs(N); if(max(aT.x,max(aT.y,aT.z))<0.97){ vec3 bw=pow(aT,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); float sc=1.0/max(sz,0.01); t=txS(ti,vP.yz*sc)*bw.x+txS(ti,vP.xz*sc)*bw.y+txS(ti,vP.xy*sc)*bw.z; }   /* slopes: laid from three sides, no patchwork */
+    { vec4 tm=uTxM[min(ti,7)]; if(tm.x>-0.5){ vec3 bw2=pow(aT,vec3(4.0)); bw2/=(bw2.x+bw2.y+bw2.z); int tj=int(tm.x+0.5); vec3 t2=txS(tj,vP.yz*tm.w)*bw2.x+txS(tj,vP.xz*tm.w)*bw2.y+txS(tj,vP.xy*tm.w)*bw2.z;
+      float mn=0.55*vn(vP.xy*tm.y)+0.3*vn(vP.xy*tm.y*2.7+vec2(3.1,8.4))+0.15*vn(vP.xy*tm.y*7.9+vP.z*0.21); t=mix(t,t2,smoothstep(-0.07,0.07,mn-(1.0-tm.z))); } }   /* grass fading into bare soil in soft, irregular patches */
     if(aT.z>0.45 && sz>1.5) t*=0.84+0.32*(0.6*vn(vP.xy/11.0)+0.4*vn(vP.xy/53.0+vec2(7.3,2.1)));   /* big ground pictures: broad lighter and darker areas hide the repeat */
     col=t; }
 
@@ -517,14 +520,15 @@ float ssao(){
   float ld0=linDepth(d0);
   float radius=0.8/ld0; /* screen-space radius */
   float occ=0.0;
+  /* samples in opposite pairs: on a flat wall or floor one side is nearer by as much as the other is farther, so they cancel and the face stays clean;
+     only a real inside corner (both sides nearer) is shaded */
   for(int i=0;i<16;i++){
-    vec2 sc=vUV+ssaoK[i]*radius;
-    float ds=texture(uDep,sc).r;
-    float lds=linDepth(ds);
-    float diff=ld0-lds;
-    if(diff>0.02 && diff<2.0) occ+=1.0;
+    vec2 k=ssaoK[i]*radius;
+    float a=ld0-linDepth(texture(uDep,vUV+k).r), b=ld0-linDepth(texture(uDep,vUV-k).r);
+    if(abs(a)>1.5 || abs(b)>1.5) continue;   /* something far in front or behind: not a corner */
+    occ+=smoothstep(0.012*ld0+0.01,0.06*ld0+0.12,a+b);
   }
-  return 1.0-occ/16.0*0.6;
+  return 1.0-occ/16.0*0.55;
 }
 
 /* Rounded edges: real corners are never razor sharp — a 15–20 mm arris catches the light (outside corners a little brighter,
@@ -1170,7 +1174,7 @@ uniform sampler2D uNode, uTri; uniform highp sampler2DArray uMA;
 uniform mat4 uInvVP; uniform vec3 uEye, uSun, uSunCol, uSky, uHor, uGnd; uniform vec2 uRes; uniform int uFrame, uBounce; uniform float uExpo, uSunR;
 uniform float uEnvOn, uEnvRot, uEnvK; uniform float uPS[16], uPK[16], uPJ[16]; uniform vec3 uPAv[16];
 uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform float uBevel, uAper, uFogK;
-uniform sampler2D uTx0,uTx1,uTx2,uTx3,uTx4,uTx5,uTx6,uTx7; uniform vec3 uTxR[8];   /* light fittings: position + strength, colour */
+uniform sampler2D uTx0,uTx1,uTx2,uTx3,uTx4,uTx5,uTx6,uTx7; uniform vec3 uTxR[8]; uniform vec4 uTxM[8];   /* light fittings: position + strength, colour */
 out vec4 fragColor;
 uint sd;
 float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
@@ -1238,6 +1242,8 @@ void main(){
       else if(abs(N.z)>0.45){ float mv=0.84+0.32*(0.6*vn(P.xy/11.0)+0.4*vn(P.xy/53.0+vec2(7.3,2.1))); alb*=mix(1.0,mv*mv,uPK[k]); } }
     else if(pat>=20 && pat<28){ int ti=pat-20; float sc=1.0/max(m2.x,0.01); vec3 tr=uTxR[ti]; float tc=cos(tr.x), ts=sin(tr.x); vec2 tq=uv*sc+tr.yz; vec3 tcol=txS(ti,vec2(tq.x*tc-tq.y*ts,tq.x*ts+tq.y*tc));   /* the user's own picture */
       vec3 aT=abs(N); if(max(aT.x,max(aT.y,aT.z))<0.97){ vec3 bw=pow(aT,vec3(4.0)); bw/=(bw.x+bw.y+bw.z); tcol=txS(ti,P.yz*sc)*bw.x+txS(ti,P.xz*sc)*bw.y+txS(ti,P.xy*sc)*bw.z; }
+      { vec4 tm=uTxM[ti]; if(tm.x>-0.5){ vec3 bw2=pow(aT,vec3(4.0)); bw2/=(bw2.x+bw2.y+bw2.z); int tj=int(tm.x+0.5); vec3 t2=txS(tj,P.yz*tm.w)*bw2.x+txS(tj,P.xz*tm.w)*bw2.y+txS(tj,P.xy*tm.w)*bw2.z;
+        float mn=0.55*vn(P.xy*tm.y)+0.3*vn(P.xy*tm.y*2.7+vec2(3.1,8.4))+0.15*vn(P.xy*tm.y*7.9+P.z*0.21); tcol=mix(tcol,t2,smoothstep(-0.07,0.07,mn-(1.0-tm.z))); } }
       if(aT.z>0.45 && m2.x>1.5) tcol*=0.84+0.32*(0.6*vn(P.xy/11.0)+0.4*vn(P.xy/53.0+vec2(7.3,2.1)));
       alb=toLin(clamp(tcol,0.0,1.0)); }
     else if(pat==6){ vec2 q=uv/max(m2.x,0.01); vec2 e=0.5-abs(fract(q)-0.5); if(min(e.x,e.y)<0.012) alb*=0.4; }   /* tile joints */
@@ -1340,7 +1346,7 @@ P.prototype._ptPass=function(w,h,frame,bounces){
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,pt.nodeT); gl.uniform1i(U('uNode'),2);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,pt.triT); gl.uniform1i(U('uTri'),3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY,this._ma()); gl.uniform1i(U('uMA'),1);
-  { const TS=(EP.bim.TEXSLOTS||[]), TR=EP.bim.TEXR||[], fr=new Float32Array(24), tt=[]; for(let i=0;i<8;i++) tt.push(TS[i]?this._matTex(TS[i]):this._matTex(null)); for(let i=0;i<8;i++){ const t=tt[i]; gl.activeTexture(gl.TEXTURE4+i); gl.bindTexture(gl.TEXTURE_2D,t.tex||this._matTex(null).tex); gl.uniform1i(U('uTx'+i),4+i); const r=TR[i]||[0,0,0]; fr[i*3]=r[0]; fr[i*3+1]=r[1]; fr[i*3+2]=r[2]; } gl.uniform3fv(U('uTxR'),fr); }
+  { const TS=(EP.bim.TEXSLOTS||[]), TR=EP.bim.TEXR||[], fr=new Float32Array(24), tt=[]; for(let i=0;i<8;i++) tt.push(TS[i]?this._matTex(TS[i]):this._matTex(null)); for(let i=0;i<8;i++){ const t=tt[i]; gl.activeTexture(gl.TEXTURE4+i); gl.bindTexture(gl.TEXTURE_2D,t.tex||this._matTex(null).tex); gl.uniform1i(U('uTx'+i),4+i); const r=TR[i]||[0,0,0]; fr[i*3]=r[0]; fr[i*3+1]=r[1]; fr[i*3+2]=r[2]; } gl.uniform3fv(U('uTxR'),fr); { const TM=EP.bim.TEXM||[], fm=new Float32Array(32); for(let i=0;i<8;i++){ const r=TM[i]||[-1,0,0,0]; fm[i*4]=r[0]; fm[i*4+1]=r[1]; fm[i*4+2]=r[2]; fm[i*4+3]=r[3]; } gl.uniform4fv(U('uTxM'),fm); } }
   gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(U('uInvVP'),false,iv); gl.uniform3fv(U('uEye'),m.eye); gl.uniform3fv(U('uSun'),sd); gl.uniform3fv(U('uSunCol'),lt.sunCol);
   gl.uniform3fv(U('uSky'),lt.sky||[0.5,0.6,0.8]); gl.uniform3fv(U('uHor'),lt.hor||[0.75,0.78,0.82]); gl.uniform3fv(U('uGnd'),lt.gnd||[0.25,0.22,0.18]);
@@ -1636,7 +1642,7 @@ P.prototype.render=function(pick){
   /* own material pictures on units 2…6 */
   { const TS=(EP.bim.TEXSLOTS||[]); if(!this._txLoc) this._txLoc=[0,1,2,3,4,5,6,7].map(i=>gl.getUniformLocation(this.mp,'uTx'+i)); const UN=[2,3,4,5,6,13,14,15];
     for(let i=0;i<8;i++){ const t=TS[i]?this._matTex(TS[i]):this._matTex(null); gl.activeTexture(gl.TEXTURE0+UN[i]); gl.bindTexture(gl.TEXTURE_2D,t.tex||this._matTex(null).tex); gl.uniform1i(this._txLoc[i],UN[i]); } gl.activeTexture(gl.TEXTURE0);
-    if(this._txrLoc===undefined) this._txrLoc=gl.getUniformLocation(this.mp,'uTxR'); const TR=EP.bim.TEXR||[], fr=new Float32Array(24); for(let i=0;i<8;i++){ const r=TR[i]||[0,0,0]; fr[i*3]=r[0]; fr[i*3+1]=r[1]; fr[i*3+2]=r[2]; } if(this._txrLoc) gl.uniform3fv(this._txrLoc,fr); }
+    if(this._txrLoc===undefined) this._txrLoc=gl.getUniformLocation(this.mp,'uTxR'); const TR=EP.bim.TEXR||[], fr=new Float32Array(24); for(let i=0;i<8;i++){ const r=TR[i]||[0,0,0]; fr[i*3]=r[0]; fr[i*3+1]=r[1]; fr[i*3+2]=r[2]; } if(this._txrLoc) gl.uniform3fv(this._txrLoc,fr); if(this._txmLoc===undefined) this._txmLoc=gl.getUniformLocation(this.mp,'uTxM'); if(this._txmLoc) { const TM=EP.bim.TEXM||[], fm=new Float32Array(32); for(let i=0;i<8;i++){ const r=TM[i]||[-1,0,0,0]; fm[i*4]=r[0]; fm[i*4+1]=r[1]; fm[i*4+2]=r[2]; fm[i*4+3]=r[3]; } gl.uniform4fv(this._txmLoc,fm); } }
   /* bind shadow map */
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,this.smTex);
@@ -1865,9 +1871,10 @@ P.prototype.renderImage=function(w,h,o){
   if(!o.video) this.setSM(4096);   /* a video export sets the shadow map once for all its pictures */
   this.kern=o.soft===false?1:3;   /* soft shadows: wider filter */
   const phR=this.photo!==false && this.style<0.5;   /* Photo lighting does its own tone; the old linear path only when it is off */
-  this.ssao=!phR;
+  this.ssao=!phR || !!o.ao;   /* contact shade in corners and under things: also with Photo lighting when asked (video export) */
   this.linear=!phR;
   if(o.edges!==undefined) this.edges=o.edges;
+  const origRefl=this.reflAll; if(o.refl) this.reflAll=true;
   this._edge=phR && o.bevel!==false;   /* rounded edges on the still */
 
   /* render at supersample resolution */
@@ -1913,7 +1920,7 @@ P.prototype.renderImage=function(w,h,o){
   this.kern=origKern;
   this.ssao=origSSAO;
   this.linear=origLinear;
-  this.edges=origEdges;
+  this.edges=origEdges; this.reflAll=origRefl;
   this._edge=false; this._autoE=1;
   this.dirty=true;
 
