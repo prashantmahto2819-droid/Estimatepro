@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z179
+- Export for Blender (zip): GLB with material kinds in the names, scene.json (sun, scenes, walkthrough camera, light fittings), render_ep.py and .bat starters for Cycles / EEVEE pictures and video. The Blender script has not been run in Blender yet.
+
 ## 2026.11.21-z178
 - Smooth export: no drawn outlines in the video, contact shade in corners (pair-sampled, flat faces stay clean), reflections at Full HD and Best.
 - Own material pictures can fade into another picture in soft patches (`mix`, `mixS`, `mixA` on a picture) — live view and path-traced render.

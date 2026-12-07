@@ -8,11 +8,11 @@
   var EP = window.EP, B = EP.bim;
   function groupsOf(doc, opts) { opts = opts || {}; var sc = B.meshes(doc, { allLevels: true, rebar: !!opts.rebar }); var types = {}; doc.d.ents.forEach(function (e) { types[e.id] = e; }); return { sc: sc, ents: types }; }
   /* triangles of a group, split by material (colour + opacity) */
-  function byMat(g) {
+  function byMat(g, looks) {
     var out = {}, v = g.v, ST = B.VSTRIDE;
     for (var i = 0; i + 3 * ST <= v.length; i += 3 * ST) {
-      var r = v[i + 6], gg = v[i + 7], b = v[i + 8], a = v[i + 9], key = [r, gg, b, a].map(function (x) { return Math.round(x * 100); }).join("_");
-      var m = out[key] || (out[key] = { col: [r, gg, b, a], p: [], n: [] });
+      var r = v[i + 6], gg = v[i + 7], b = v[i + 8], a = v[i + 9], key = [r, gg, b, a].map(function (x) { return Math.round(x * 100); }).join("_") + (looks ? "_" + Math.round(v[i + 11]) + "_" + Math.round(v[i + 13] * 20) : "");
+      var m = out[key] || (out[key] = { col: [r, gg, b, a], pat: looks ? Math.round(v[i + 11]) : -1, gloss: v[i + 13], p: [], n: [] });
       for (var k = 0; k < 3; k++) { var o = i + k * ST; m.p.push(v[o], v[o + 1], v[o + 2]); m.n.push(v[o + 3], v[o + 4], v[o + 5]); }
     }
     return out;
@@ -24,15 +24,19 @@
   B.exportGLB = function (doc, opts) {
     var M = groupsOf(doc, opts), json = { asset: { version: "2.0", generator: "Estimate Pro (Vividbrandify)" }, scene: 0, scenes: [{ name: doc.d.name || "Model", nodes: [] }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [], buffers: [] }, chunks = [], off = 0, mats = {};
     function view(arr, target) { var bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - bytes.length % 4) % 4; chunks.push(bytes); if (pad) chunks.push(new Uint8Array(pad)); json.bufferViews.push({ buffer: 0, byteOffset: off, byteLength: bytes.length, target: target }); off += bytes.length + pad; return json.bufferViews.length - 1; }
+    /* with opts.looks every material also carries what it is (pattern: paint, glass, wood, water, light…) and how glossy, in its name — the Blender render script builds a full material from that */
+    var PATN = {}; Object.keys(B.PT || {}).forEach(function (k) { PATN[B.PT[k]] = k; });
+    function matL(m) { var c = m.col, pn = PATN[m.pat] || (m.pat >= 40 ? "photo" : m.pat >= 20 ? "picture" : "plain"), g = Math.round(Math.max(0, Math.min(1, m.gloss || 0)) * 100), k = "L" + c.map(function (x) { return Math.round(x * 100); }).join("_") + "_" + pn + "_" + g; if (mats[k] != null) return mats[k];
+      json.materials.push({ name: "ep_" + pn + "_g" + g + "_" + json.materials.length, pbrMetallicRoughness: { baseColorFactor: [lin(c[0]), lin(c[1]), lin(c[2]), c[3]], metallicFactor: 0, roughnessFactor: Math.max(0.05, 0.9 - (m.gloss || 0) * 1.4) }, alphaMode: c[3] < 0.999 ? "BLEND" : "OPAQUE", doubleSided: true, extras: { estimatePro: { pattern: pn, gloss: m.gloss || 0 } } }); return (mats[k] = json.materials.length - 1); }
     function mat(c) { var k = c.map(function (x) { return Math.round(x * 100); }).join("_"); if (mats[k] != null) return mats[k]; json.materials.push({ name: "m_" + k, pbrMetallicRoughness: { baseColorFactor: [lin(c[0]), lin(c[1]), lin(c[2]), c[3]], metallicFactor: 0, roughnessFactor: 0.8 }, alphaMode: c[3] < 0.99 ? "BLEND" : "OPAQUE", doubleSided: true }); return (mats[k] = json.materials.length - 1); }
     M.sc.groups.forEach(function (g) {
-      if (!g.v.length) return; var parts = byMat(g), prims = [];
+      if (!g.v.length) return; var parts = byMat(g, opts && opts.looks), prims = [];
       Object.keys(parts).forEach(function (k) {
         var m = parts[k], n = m.p.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
         for (var i = 0; i < n; i++) { var x = m.p[i * 3], y = m.p[i * 3 + 1], z = m.p[i * 3 + 2]; P[i * 3] = x; P[i * 3 + 1] = z; P[i * 3 + 2] = -y; N[i * 3] = m.n[i * 3]; N[i * 3 + 1] = m.n[i * 3 + 2]; N[i * 3 + 2] = -m.n[i * 3 + 1]; for (var c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i * 3 + c]); mx[c] = Math.max(mx[c], P[i * 3 + c]); } }
         json.accessors.push({ bufferView: view(P, 34962), componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }); var ap = json.accessors.length - 1;
         json.accessors.push({ bufferView: view(N, 34962), componentType: 5126, count: n, type: "VEC3" }); var an = json.accessors.length - 1;
-        prims.push({ attributes: { POSITION: ap, NORMAL: an }, material: mat(m.col), mode: 4 });
+        prims.push({ attributes: { POSITION: ap, NORMAL: an }, material: m.pat >= 0 ? matL(m) : mat(m.col), mode: 4 });
       });
       var e = M.ents[g.id]; json.meshes.push({ name: label(e), primitives: prims }); json.nodes.push({ name: label(e), mesh: json.meshes.length - 1, extras: { estimatePro: { type: e ? e.t : "rebar", id: g.id } } }); json.scenes[0].nodes.push(json.nodes.length - 1);
     });

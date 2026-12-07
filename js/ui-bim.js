@@ -214,6 +214,34 @@
   function recEnd(ed, C) { var rq = C.v3rec; if (!rq || !rq.auto) return; if (!rq.mus) { v3mode(ed, C, "rec"); return; } rq.mus.stop(2.2); rq.mus = null; var kr = setInterval(function () { if (C.v3) C.v3.dirty = true; }, 33); setTimeout(function () { clearInterval(kr); if (C.v3rec === rq) v3mode(ed, C, "rec"); }, 2400); }
   /* Smooth export: the walk is stepped 1/30 s at a time; every picture is made with the still-render path (no frame is ever dropped
      however slow the device), encoded with WebCodecs (H.264), the music worked out offline (AAC or Opus) and both put in an MP4 */
+  /* 3. Final render outside the app: a zip for Blender (free) — the model with its materials named, sun, the saved scenes as cameras and the walkthrough as a moving camera,
+     with the script and .bat files that render pictures and video with Cycles (V-Ray class) or EEVEE (quick). What the app exports itself stays as it is. */
+  function blenderExport(ed, C) {
+    var v = C.v3; if (!v || !B.exportGLB || !B.BLENDER_PY) return;
+    var d = ed.doc.d, bs = bim(ed), fps = 24, keep = v.getView(), wasWalk = !!v.walk, S = { name: d.name || "Model", w: 1920, h: 1080, fps: fps, scenes: [], walk: [], lights: [] };
+    var r4 = function (x) { return Math.round(x * 1e4) / 1e4; }, pose = function () { var e = v.eye(), dr = v.walk && v.we ? v.walkDir() : [v.t[0] - e[0], v.t[1] - e[1], v.t[2] - e[2]], fv = v.walk && v.we ? v.walkFovAt(16 / 9) : v.fov; return { eye: e.map(r4), dir: dr.map(r4), fov: r4(fv) }; };
+    try {
+      S.sun = v.sunDir().map(r4); var c = v.bboxC || [0, 0, 0], R = v.bboxR || 20; S.bbox = [[c[0] - R, c[1] - R, c[2] - R], [c[0] + R, c[1] + R, c[2] + R]].map(function (p) { return p.map(r4); });
+      S.ground = !v.noGround && v.showGround !== false; S.groundZ = (+bs.ngl || 0) / 1000; var gl = (bs.looks || {}).ground; if (gl && /earth|soil/.test(gl.l || "")) { S.groundKind = "soil"; S.groundCol = [0.21, 0.15, 0.09]; }
+      S.lights = (v.lights || []).slice(0, 200).map(function (l) { return [r4(l[0]), r4(l[1]), r4(l[2]), r4(l[3] == null ? 1 : l[3])]; });
+      if (wasWalk) v.setWalk(false);
+      (bs.scenes || []).forEach(function (sc) { if (!sc.view) return; v.setView(sc.view); var p = pose(); p.name = sc.name || "Scene"; S.scenes.push(p); });
+      if (!S.scenes.length) { v.setView(keep); var p0 = pose(); p0.name = "Current view"; S.scenes.push(p0); }
+      /* the walkthrough, one camera position per picture */
+      var hasPath = d.ents.some(function (x) { return x.t === "pline" && x.layer === "A-CAMPATH"; }), hasRooms = d.ents.some(function (x) { return x.t === "room"; });
+      if (!hasPath && hasRooms && B.applyAutoCamPath) B.applyAutoCamPath(ed);
+      if (C.v3tour) v3mode(ed, C, "tour");
+      C.v3manualTour = true; v3mode(ed, C, "tour"); var run = C.v3tour; C.v3manualTour = false;
+      if (run && run.apply) { var N = Math.min(24 * 600, Math.ceil(run.Ttot * fps)); for (var k = 0; k < N; k++) { run.apply(Math.min(run.Ttot, k / fps), 1 / fps); var q = pose(); S.walk.push(q.eye.concat(q.dir, [q.fov])); } if (run.finish) run.finish(); }
+      else if (run) v3mode(ed, C, "tour");
+    } catch (e) { console.error(e); }
+    try { if (v.walk) v.setWalk(false); v.setView(keep); v.dirty = true; } catch (e2) {}
+    var glb; try { B.ctx.doc = ed.doc; glb = new Uint8Array(B.exportGLB(ed.doc, { looks: true })); } catch (e3) { console.error(e3); U.toast("Couldn't export the model: " + e3.message); return; }
+    var enc = new TextEncoder(), files = [{ name: "model.glb", data: glb }, { name: "scene.json", data: enc.encode(JSON.stringify(S)) }, { name: "render_ep.py", data: enc.encode(B.BLENDER_PY) }, { name: "READ_ME.txt", data: enc.encode(B.BLENDER_README) }];
+    Object.keys(B.BLENDER_BATS).forEach(function (n) { files.push({ name: n, data: enc.encode(B.BLENDER_BATS[n]) }); });
+    CAD.ui.dl(new Blob([zipStore(files)], { type: "application/zip" }), CAD.ui.fname(d.name) + "_blender_render.zip");
+    U.toast("Blender pack saved: " + S.scenes.length + " scene" + (S.scenes.length > 1 ? "s" : "") + (S.walk.length ? ", walkthrough of " + Math.round(S.walk.length / fps) + " s" : ", no walkthrough") + ". Unzip it and open READ_ME.txt.");
+  }
   async function smoothExport(ed, C) {
     var v = C.v3; if (!v) return;
     if (!window.VideoEncoder || !window.VideoFrame) { U.toast("This browser cannot make the smooth export. Use Chrome or Edge (new version), or Live recording."); return; }
@@ -503,6 +531,8 @@
         "<div style='border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px'><b class='small'>2. Smooth export</b> <span class='muted small'>— every picture made one by one, then joined: always smooth, any PC (takes longer)</span><div class='row' style='gap:4px;flex-wrap:wrap;margin-top:4px'>" +
         [["hd", "HD 720p — quick"], ["fhd", "Full HD — good"], ["best", "Full HD — best (soft shadows, rounded edges)"]].map(function (q) { var cq = b.camExpQ || "fhd"; return "<button type='button' class='btn " + (cq === q[0] ? "pri" : "ghost") + " sm' data-v3wexq='" + q[0] + "'>" + q[1] + "</button>"; }).join("") + "</div>" +
         "<button type='button' class='btn pri sm' style='margin-top:6px' data-v3wexp='1'>🎞 Smooth export (MP4" + (mus !== "none" ? " with music" : "") + ")</button></div>" +
+        "<div style='border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px'><b class='small'>3. Final render in Blender</b> <span class='muted small'>— highest quality, made outside this app with the free Blender (Cycles / EEVEE). Saves a zip with the model, cameras, walkthrough and ready .bat files.</span><br>" +
+        "<button type='button' class='btn sec sm' style='margin-top:6px' data-v3wbl='1'>📦 Export for Blender (zip)</button></div>" +
         "<p class='muted small' style='margin:6px 0 0'>Both save an MP4 / video file when done. For the live one keep this window in front; the smooth export can be stopped at any time and keeps what is made.</p>";
     }
     if (C.v3pop === "scenes") {
@@ -701,6 +731,7 @@
       if (ds.v3wlisten) { if (C.musPrev) { C.musPrev.stop(0.6); C.musPrev = null; showPop(ed, C); return; } var idL = bim(ed).camMusic || "calm"; if (idL === "none") { U.toast("Choose a music first"); return; } EP.walkMusic.start(idL).then(function (mm) { if (!mm) { U.toast("Couldn't play that music"); return; } C.musPrev = mm; showPop(ed, C); setTimeout(function () { if (C.musPrev === mm) { mm.stop(1.5); C.musPrev = null; if (C.v3pop === "walk") showPop(ed, C); } }, 20000); }); return; }
       if (ds.v3wlite != null) { setBim(ed, function (x) { x.camLite = ds.v3wlite === "1"; }, "Walkthrough"); showPop(ed, C); return; }
       if (ds.v3wexq) { setBim(ed, function (x) { x.camExpQ = ds.v3wexq; }, "Walkthrough"); showPop(ed, C); return; }
+      if (ds.v3wbl && C.v3) { blenderExport(ed, C); return; }
       if (ds.v3wexp && C.v3) { if (C.musPrev) { C.musPrev.stop(0.3); C.musPrev = null; } if (C.v3rec) v3mode(ed, C, "rec"); if (C.v3tour) v3mode(ed, C, "tour"); C.v3pop = null; showPop(ed, C); smoothExport(ed, C); return; }
       if (ds.v3wrec && C.v3) { if (C.musPrev) { C.musPrev.stop(0.3); C.musPrev = null; } if (C.v3rec) v3mode(ed, C, "rec"); if (C.v3tour) v3mode(ed, C, "tour"); var idR = bim(ed).camMusic || "calm"; C.v3pop = null; showPop(ed, C);
         (idR === "none" || !EP.walkMusic ? Promise.resolve(null) : EP.walkMusic.start(idR).catch(function () { return null; })).then(function (mm) { C.v3musicNow = mm; v3mode(ed, C, "rec"); if (!C.v3rec) { if (mm) mm.stop(0); return; } setTimeout(function () { v3mode(ed, C, "tour"); }, 700); }); return; }
