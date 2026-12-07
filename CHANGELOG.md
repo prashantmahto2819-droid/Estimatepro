@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z180
+- Export for Blender: decor assets (trees, plants, people, vehicles, light posts) exported as stand-ins (standins.glb + scene.json standins); render_ep.py replaces them with models from a library folder by name. Not yet run in Blender.
+
 ## 2026.11.21-z179
 - Export for Blender (zip): GLB with material kinds in the names, scene.json (sun, scenes, walkthrough camera, light fittings), render_ep.py and .bat starters for Cycles / EEVEE pictures and video. The Blender script has not been run in Blender yet.
 

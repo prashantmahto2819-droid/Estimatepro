@@ -1,6 +1,6 @@
 # Estimate Pro — pending work (kept with the code; not published)
 
-Last updated at version 2026.11.21-z179
+Last updated at version 2026.11.21-z180
 
 ## A. Waiting for the owner
 1. Server work: (-z21) module switches and a shared library of blocks and hatch patterns are built — the owner has to run `server/shared.sql` once in Supabase, then check that a switched-off module disappears for a normal user. Still open: shared 3D models / cut-outs / material pictures (large files — need Supabase Storage), WhatsApp update messages with real pictures attached (needs a sending gateway; links to the pictures are already added).
@@ -93,3 +93,12 @@ Last updated at version 2026.11.21-z179
 3. Deeper testing of screens that need a signed-in server session.
 
 - Owner: run server/consent.sql in Supabase (consent log, record_consent, consent columns; stops WhatsApp updates to accounts that have not agreed yet).
+
+## Owner: real-model library for the Blender render (folder D:\EP_Library on the Z440)
+Download GLB / glTF models and name them by what they replace (details in READ_ME.txt of the Blender zip):
+- Trees: tree_ashoka, tree_gulmohar, tree_champa, tree_palm, tree_round, tree_small, tree_pine, or generic tree_1 … tree_5 — https://polyhaven.com/models , https://sketchfab.com (Downloadable, CC0 / CC BY)
+- Plants: bush_1 … bush_3, hedge_1, planter_1, rock_1 — https://polyhaven.com/models
+- People: man_1, woman_1, person_1, child_1, worker_1 — https://sketchfab.com (CC0 / CC BY scanned people)
+- Vehicles: car_1, car_suv, pickup, bus, auto, scooter, bicycle, tipper — https://sketchfab.com
+- Lights: street_light, garden_light — https://polyhaven.com/models
+- Sky: sky.hdr in the render folder — https://polyhaven.com/hdris

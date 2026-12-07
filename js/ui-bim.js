@@ -236,8 +236,13 @@
       else if (run) v3mode(ed, C, "tour");
     } catch (e) { console.error(e); }
     try { if (v.walk) v.setWalk(false); v.setView(keep); v.dirty = true; } catch (e2) {}
-    var glb; try { B.ctx.doc = ed.doc; glb = new Uint8Array(B.exportGLB(ed.doc, { looks: true })); } catch (e3) { console.error(e3); U.toast("Couldn't export the model: " + e3.message); return; }
+    /* trees, plants, people and vehicles go out separately as numbered stand-ins: where the Blender library folder holds a real model of that kind, the script puts it in their place */
+    var only = {}, nSI = 0, RX = /^deco_(tree|bush|hedge|planter|man|woman|couple|child|worker|person|car|pickup|bus|auto|scooter|bicycle|tipper|rock|street_light|garden_light|umbrella|swing)/; S.standins = [];
+    d.ents.forEach(function (e) { if (e.t !== "asset" || !RX.test(e.kind || "")) return; var df = (B.ASSET_LIB || {})[e.kind]; if (!df) return; var sc = e.sc || 1, L = B.level(d, e.lvl) || { elev: 0 };
+      only[e.id] = "si_" + nSI; S.standins.push({ n: "si_" + nSI, kind: e.kind.replace(/^deco_/, ""), x: r4(e.p[0] / 1000), y: r4(e.p[1] / 1000), z: r4((L.elev + (+e.z || 0)) / 1000), rot: +e.rot || 0, h: r4((df.h || 1000) * sc / 1000), len: r4(Math.max(df.w || 1000, df.d || 1000) * sc / 1000) }); nSI++; });
+    var glb, glb2 = null; try { B.ctx.doc = ed.doc; glb = new Uint8Array(B.exportGLB(ed.doc, { looks: true, skip: only })); if (nSI) glb2 = new Uint8Array(B.exportGLB(ed.doc, { looks: true, only: only })); } catch (e3) { console.error(e3); U.toast("Couldn't export the model: " + e3.message); return; }
     var enc = new TextEncoder(), files = [{ name: "model.glb", data: glb }, { name: "scene.json", data: enc.encode(JSON.stringify(S)) }, { name: "render_ep.py", data: enc.encode(B.BLENDER_PY) }, { name: "READ_ME.txt", data: enc.encode(B.BLENDER_README) }];
+    if (glb2) files.push({ name: "standins.glb", data: glb2 });
     Object.keys(B.BLENDER_BATS).forEach(function (n) { files.push({ name: n, data: enc.encode(B.BLENDER_BATS[n]) }); });
     CAD.ui.dl(new Blob([zipStore(files)], { type: "application/zip" }), CAD.ui.fname(d.name) + "_blender_render.zip");
     U.toast("Blender pack saved: " + S.scenes.length + " scene" + (S.scenes.length > 1 ? "s" : "") + (S.walk.length ? ", walkthrough of " + Math.round(S.walk.length / fps) + " s" : ", no walkthrough") + ". Unzip it and open READ_ME.txt.");

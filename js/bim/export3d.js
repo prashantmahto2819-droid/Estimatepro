@@ -30,7 +30,7 @@
       json.materials.push({ name: "ep_" + pn + "_g" + g + "_" + json.materials.length, pbrMetallicRoughness: { baseColorFactor: [lin(c[0]), lin(c[1]), lin(c[2]), c[3]], metallicFactor: 0, roughnessFactor: Math.max(0.05, 0.9 - (m.gloss || 0) * 1.4) }, alphaMode: c[3] < 0.999 ? "BLEND" : "OPAQUE", doubleSided: true, extras: { estimatePro: { pattern: pn, gloss: m.gloss || 0 } } }); return (mats[k] = json.materials.length - 1); }
     function mat(c) { var k = c.map(function (x) { return Math.round(x * 100); }).join("_"); if (mats[k] != null) return mats[k]; json.materials.push({ name: "m_" + k, pbrMetallicRoughness: { baseColorFactor: [lin(c[0]), lin(c[1]), lin(c[2]), c[3]], metallicFactor: 0, roughnessFactor: 0.8 }, alphaMode: c[3] < 0.99 ? "BLEND" : "OPAQUE", doubleSided: true }); return (mats[k] = json.materials.length - 1); }
     M.sc.groups.forEach(function (g) {
-      if (!g.v.length) return; var parts = byMat(g, opts && opts.looks), prims = [];
+      if (!g.v.length) return; if (opts && ((opts.skip && opts.skip[g.id]) || (opts.only && !opts.only[g.id]))) return; var parts = byMat(g, opts && opts.looks), prims = [];
       Object.keys(parts).forEach(function (k) {
         var m = parts[k], n = m.p.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
         for (var i = 0; i < n; i++) { var x = m.p[i * 3], y = m.p[i * 3 + 1], z = m.p[i * 3 + 2]; P[i * 3] = x; P[i * 3 + 1] = z; P[i * 3 + 2] = -y; N[i * 3] = m.n[i * 3]; N[i * 3 + 1] = m.n[i * 3 + 2]; N[i * 3 + 2] = -m.n[i * 3 + 1]; for (var c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i * 3 + c]); mx[c] = Math.max(mx[c], P[i * 3 + c]); } }
@@ -38,7 +38,7 @@
         json.accessors.push({ bufferView: view(N, 34962), componentType: 5126, count: n, type: "VEC3" }); var an = json.accessors.length - 1;
         prims.push({ attributes: { POSITION: ap, NORMAL: an }, material: m.pat >= 0 ? matL(m) : mat(m.col), mode: 4 });
       });
-      var e = M.ents[g.id]; json.meshes.push({ name: label(e), primitives: prims }); json.nodes.push({ name: label(e), mesh: json.meshes.length - 1, extras: { estimatePro: { type: e ? e.t : "rebar", id: g.id } } }); json.scenes[0].nodes.push(json.nodes.length - 1);
+      var e = M.ents[g.id], nmN = opts && opts.only && opts.only[g.id] !== true ? opts.only[g.id] : label(e); json.meshes.push({ name: nmN, primitives: prims }); json.nodes.push({ name: nmN, mesh: json.meshes.length - 1, extras: { estimatePro: { type: e ? e.t : "rebar", id: g.id } } }); json.scenes[0].nodes.push(json.nodes.length - 1);
     });
     json.buffers.push({ byteLength: off });
     var js = new TextEncoder().encode(JSON.stringify(json)), jpad = (4 - js.length % 4) % 4, total = 12 + 8 + js.length + jpad + 8 + off, out = new Uint8Array(total), dv = new DataView(out.buffer), p = 0;
