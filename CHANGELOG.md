@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z184
+- Reference rows can take one part of the other item (r.sub = part label; EP.measParts / EP.refBase); Excel export names the part and writes the value without the whole-item formula.
+- Copy the referenced item's (or part's) rows into the item in place of the linked row.
+
 ## 2026.11.21-z183
 - Measurement rows: drag grip to reorder (pointer events, mouse and touch), insert-below button.
 - Users: Delete user (super admin) via rpc admin_delete_user — server/delete_user.sql must be run once; not run against the live database by the developer.

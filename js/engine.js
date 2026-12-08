@@ -344,7 +344,7 @@
     }
     if (r.k === "ref" || r.k === "refm") {
       var t = doc.items.filter(function (i) { return i.id === r.ref; })[0]; if (!t || (depth || 0) > 5) return 0;
-      var m = EP.ev(r.n), cnt = EP.ev(r.no), base = EP.itemQty(doc, t, (depth || 0) + 1) * (cnt == null ? 1 : cnt);
+      var m = EP.ev(r.n), cnt = EP.ev(r.no), base = EP.refBase(doc, r, t, (depth || 0) + 1) * (cnt == null ? 1 : cnt);
       if (r.m === "pct") return base * (m == null ? 0 : m) / 100 * 7850 * kf;
       return base * (m == null ? 1 : m) * kf;
     }
@@ -362,6 +362,24 @@
   };
   EP.isDed = function (r) { return r.k === "-" || r.k === "refm"; };
   EP.isRef = function (r) { return r.k === "ref" || r.k === "refm"; };
+  /* Parts of a measurement, for taking only one part of an item into another item:
+     with heading rows — each heading starts a part (label = the heading; rows before the first heading are a part of their own);
+     without headings — each sub-total / net-total row closes a part (label = that row's text).
+     qty = additions − deductions of the part's rows, in the unit the rows are measured in. */
+  EP.measParts = function (doc, it, depth) {
+    var rows = (it && it.meas) || [], out = [], plain = function (r) { return !(r.k === "st" || r.k === "nt" || (r.k === "h" && !hasDims(r))); };
+    var sum = function (a, b) { var q = 0, n = 0; for (var i = a; i < b; i++) { var r = rows[i]; if (!plain(r)) continue; var v = EP.rowQty(doc, r, depth || 0, it); if (v == null) continue; q += EP.isDed(r) ? -v : v; n++; } return { q: q, n: n }; };
+    var heads = []; rows.forEach(function (r, i) { if (r.k === "h") heads.push(i); });
+    var add = function (label, a, b) { var s = sum(a, b); if (!s.n) return; var lb = String(label || "").trim() || "Part " + (out.length + 1), base = lb, k = 2; while (out.some(function (o) { return o.label === lb; })) lb = base + " (" + (k++) + ")"; out.push({ label: lb, from: a, to: b, qty: s.q }); };
+    if (heads.length) { if (heads[0] > 0) add("Rows before the first heading", 0, heads[0]); heads.forEach(function (hi, n) { add(rows[hi].d, hi, n + 1 < heads.length ? heads[n + 1] : rows.length); }); }
+    else { var a0 = 0; rows.forEach(function (r, i) { if (r.k === "st" || r.k === "nt") { add(r.d, a0, i); a0 = i + 1; } }); if (out.length && a0 < rows.length) add("Rows after the last sub-total", a0, rows.length); }
+    return out.length > 1 || heads.length ? out : [];
+  };
+  /* what a "quantity of another item" row takes: the whole item, or (r.sub) one part of it */
+  EP.refBase = function (doc, r, t, depth) {
+    if (!t) return 0; if (!r.sub) return EP.itemQty(doc, t, depth);
+    var p = EP.measParts(doc, t, depth).filter(function (x) { return x.label === r.sub; })[0]; return p ? EP.r3(p.qty * EP.itemQk(t)) : 0;
+  };
   /* Totals inside a measurement:
      "st" sub-total = rows since the previous sub-total or net total (a deductions-only block shows its positive total);
      "nt" net total = all additions − all deductions since the previous net total (sub-totals are ignored). */

@@ -64,12 +64,13 @@
             var mult = EP.ev(m.n);
             ws.set(r, 1, (m.k === "refm" ? "Deduct: " : "") + (m.d ? m.d + " — " : "") + (t ? "Same as item " + EP.slOf(doc, t) + (doc.parts.length > 1 ? " of " + (doc.parts.filter(function (x) { return x.id === t.part; })[0] || {}).name : "") : "Same as another item"), X.S.text);
             var md = m.m === "pct" ? " × " + (mult || 0) + "% × 7850 kg/cum" : m.m === "kgcum" ? " @ " + (mult || 0) + " kg/cum" : (mult != null ? " × " + mult : "");
-            ws.rows[r][1].v += " (" + EP.r3(t ? EP.itemQty(doc, t) : 0) + " " + (t ? EP.itemInfo(t).unit : "") + ")" + md;
+            if (m.sub) ws.rows[r][1].v += ", part \u201c" + m.sub + "\u201d only";
+            ws.rows[r][1].v += " (" + EP.r3(t ? EP.refBase(doc, m, t, 1) : 0) + " " + (t ? EP.itemInfo(t).unit : "") + ")" + md;
             var cnt = EP.ev(m.no);
             if (cnt != null) { ws.set(r, 3, cnt, X.S.dim); ws.rows[r][1].v += " × " + cnt + " no."; }
             if (mult != null) ws.set(r, 7, mult, X.S.dim);
             ws.set(r, 2, mu, X.S.center);
-            cell = ws.set(r, 8, val, X.S.qty, tq != null ? "I" + (tq + 1) + (cnt != null ? "*D" + (r + 1) : "") + (mult != null ? "*H" + (r + 1) + (m.m === "pct" ? "/100*7850" : "") : "") + kfS : null);
+            cell = ws.set(r, 8, val, X.S.qty, tq != null && !m.sub ? "I" + (tq + 1) + (cnt != null ? "*D" + (r + 1) : "") + (mult != null ? "*H" + (r + 1) + (m.m === "pct" ? "/100*7850" : "") : "") + kfS : null);
           } else {
             var st = m.sec ? EP.steel(m.sec) : null;
             var secTxt = !m.sec ? "" : m.sec === "__pct" ? "steel @ " + (EP.ev(m.f) || 0) + "% of concrete volume × 7850 kg/cum" : m.sec === "__manual" ? "@ " + (EP.ev(m.f) || 0) + " kg/m" : m.sec + " @ " + EP.ev(m.f) + (/plate/i.test(m.sec) ? " kg/sqm" : " kg/m") + (st ? " (" + st[2] + ")" : "");
