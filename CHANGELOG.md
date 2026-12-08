@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z185
+- Basic rates: Carriage tab (names starting Carriage / Cartage), bulk set-to-0 and reset. Bulk buttons not exercised against the server by the developer.
+
 ## 2026.11.21-z184
 - Reference rows can take one part of the other item (r.sub = part label; EP.measParts / EP.refBase); Excel export names the part and writes the value without the whole-item formula.
 - Copy the referenced item's (or part's) rows into the item in place of the linked row.
