@@ -120,6 +120,7 @@
     if (u.device) h += "<button class='btn ghost sm' data-usignout='" + esc(u.id) + "' title='Sign this person out of the computer they are on'>Sign out</button>";
     h += u.blocked ? "<button class='btn sec sm' data-uunblock='" + esc(u.id) + "'>Unblock</button>" : "<button class='btn ghost sm' data-ublock='" + esc(u.id) + "' title='Stop this person from using the app'>Block</button>";
     h += "<button class='btn ghost sm' data-uact='" + esc(u.id) + "'>Activity</button>";
+    if (S.me && S.me.isOwner && u.role !== "super_admin") h += "<button class='btn ghost sm' style='color:#b3261e' data-udelete='" + esc(u.id) + "' data-uname='" + esc(u.name || u.email || "") + "' title='Remove this person and everything of theirs for good'>Delete user</button>";
     return h;
   };
   U.userExtraRow = function (u) {
@@ -193,6 +194,13 @@
     }
     else if (ds.paydel) { if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Click again"; return; } var r4 = await db().from("payments").delete().eq("id", ds.paydel); if (U.fail(r4, "Couldn't delete.")) return; loadPays(); if (U.loadUsers) U.loadUsers(); }
     else if (ds.ucopy) { var u3 = (S.est.usersInfo || []).filter(function (x) { return x.id === ds.ucopy; })[0]; try { await navigator.clipboard.writeText(remindText(u3)); U.toast("Message copied"); } catch (x) { prompt("Copy this message", remindText(u3)); } }
+    else if (ds.udelete) {
+      var dn = ds.uname || "this user", typed = window.prompt("Delete " + dn + " for good?\n\nTheir account, estimates, drawings, payments and activity are all removed and cannot be brought back. To only stop them using the app, use Block instead.\n\nType DELETE to confirm:");
+      if (typed == null) return; if (String(typed).trim().toUpperCase() !== "DELETE") { U.toast("Not deleted — you did not type DELETE"); return; }
+      var rD = await db().rpc("admin_delete_user", { p_uid: ds.udelete });
+      if (rD.error) { U.toast(/admin_delete_user|schema cache|does not exist|PGRST202/i.test(rD.error.message || "") ? "Deleting users is not set up on the server yet — run server/delete_user.sql once in Supabase (SQL editor)." : "Couldn't delete: " + (rD.error.message || "error")); return; }
+      if (rD.data && rD.data.ok === false) { U.toast("Couldn't delete: " + (rD.data.error || "error")); return; }
+      U.toast(dn + " deleted"); if (U.loadUsers) U.loadUsers(); }
     else if (ds.usignout) { var r5 = await db().rpc("admin_signout", { uid: ds.usignout }); if (U.fail(r5, "Couldn't sign out.")) return; U.toast("Signed out — they must sign in again"); if (U.loadUsers) U.loadUsers(); }
     else if (ds.ublock || ds.uunblock) {
       var bid = ds.ublock || ds.uunblock, blk = !!ds.ublock;

@@ -271,7 +271,7 @@
     (it.meas || []).forEach(function (r, ri) {
       var k = it.id + "|" + ri, id = "m-" + it.id + "-" + ri + "-", q = EP.rowQty(d, r, 0, it);
       function inp(f, ph, cls) { return "<input class='in small " + (cls || "n") + "' id='" + id + f + "' data-mf='" + k + "|" + f + "' value='" + esc(r[f] == null ? "" : r[f]) + "' placeholder='" + (ph || "") + "' aria-label='" + f + "'" + (R ? " disabled" : "") + ">"; }
-      h += "<tr class='k" + (r.k === "-" ? "m" : r.k === "h" ? "h" : r.k === "st" || r.k === "nt" ? "s" : r.k === "refm" ? "m" : r.k === "ref" ? "r" : "p") + "'><td><select class='in small' data-mk='" + k + "' aria-label='Row type'" + (R ? " disabled" : "") + ">" + TYPES.map(function (t) { return "<option value='" + t[0] + "'" + (r.k === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("") + "</select></td>";
+      h += "<tr data-mrow='" + k + "' class='k" + (r.k === "-" ? "m" : r.k === "h" ? "h" : r.k === "st" || r.k === "nt" ? "s" : r.k === "refm" ? "m" : r.k === "ref" ? "r" : "p") + "'><td style='white-space:nowrap'>" + (R ? "" : "<span data-mdrag='" + k + "' title='Drag to move this row up or down' aria-label='Drag to move this row' style='cursor:grab;touch-action:none;user-select:none;display:inline-block;padding:6px 6px 6px 0;color:#7a8794;font-size:16px;line-height:1;vertical-align:middle'>\u283f</span>") + "<select class='in small' style='width:calc(100% - 26px);vertical-align:middle' data-mk='" + k + "' aria-label='Row type'" + (R ? " disabled" : "") + ">" + TYPES.map(function (t) { return "<option value='" + t[0] + "'" + (r.k === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("") + "</select></td>";
       if (r.k === "bbs") { r.uf = uf; h += U.bbsCells(d, it, r, k, id, R, kg); }
       else if (r.k === "st" || r.k === "nt") {
         h += "<td>" + inp("d", r.k === "nt" ? "e.g. Total wall of room 1 (after deductions)" : "Sub-total label, e.g. Total deductions", "wide") + "</td>" + (kg ? "<td></td>" : "") + "<td colspan='5' class='muted' style='font-size:12px'>" + (r.k === "nt" ? "Additions minus deductions since the previous net total." : "Rows above, back to the previous sub-total (a block of deductions only shows as a positive total).") + " Doesn't change the item's net quantity.</td>";
@@ -287,7 +287,7 @@
         var fph = r.sec === "__pct" ? "% e.g. 1" : r.sec === "__manual" ? "kg/m" : r.sec ? "" : "×";
         h += "<td class='num'>" + inp("n") + "</td><td class='num'>" + inp("l") + "</td><td class='num'>" + inp("b") + "</td><td class='num'>" + inp("h") + "</td><td class='num'>" + inp("f", fph) + (r.sec === "__pct" ? "<span class='unit-s'>%</span>" : r.sec === "__manual" ? "<span class='unit-s'>kg/m</span>" : "") + "</td>";
       }
-      h += "<td class='num'>" + (r.k === "st" || r.k === "nt" ? "<span class='qv'><strong>" + U.qfmt(EP.subTotal(d, it, ri)) + "</strong></span>" : r.k === "h" && !EP.hasDims(r) ? "<span class='muted' style='font-size:11px'>heading</span>" : (EP.isRef(r) || r.k === "bbs" || r.k === "pc" ? "<span class='qv'>" + (r.k === "refm" ? "− " : "") + U.qfmt(q) + "</span>" : "<input class='in small n' id='" + id + "q' data-mf='" + k + "|q' value='" + esc(r.q == null ? "" : r.q) + "' placeholder='" + U.qfmt(q) + "' aria-label='Quantity (blank = calculated)'" + (R ? " disabled" : "") + ">")) + "</td><td>" + (R ? "" : "<span style='white-space:nowrap'><button class='btn ghost sm' data-mdup='" + k + "' aria-label='Copy this row below' title='Copy this row below'>⧉</button><button class='btn ghost sm' data-mdel='" + k + "' aria-label='Delete row'>✕</button></span>") + "</td></tr>";
+      h += "<td class='num'>" + (r.k === "st" || r.k === "nt" ? "<span class='qv'><strong>" + U.qfmt(EP.subTotal(d, it, ri)) + "</strong></span>" : r.k === "h" && !EP.hasDims(r) ? "<span class='muted' style='font-size:11px'>heading</span>" : (EP.isRef(r) || r.k === "bbs" || r.k === "pc" ? "<span class='qv'>" + (r.k === "refm" ? "− " : "") + U.qfmt(q) + "</span>" : "<input class='in small n' id='" + id + "q' data-mf='" + k + "|q' value='" + esc(r.q == null ? "" : r.q) + "' placeholder='" + U.qfmt(q) + "' aria-label='Quantity (blank = calculated)'" + (R ? " disabled" : "") + ">")) + "</td><td>" + (R ? "" : "<span style='white-space:nowrap'><button class='btn ghost sm' data-mins='" + k + "' aria-label='Add an empty row below this one' title='Add an empty row below this one'>\uff0b</button><button class='btn ghost sm' data-mdup='" + k + "' aria-label='Copy this row below' title='Copy this row below'>⧉</button><button class='btn ghost sm' data-mdel='" + k + "' aria-label='Delete row'>✕</button></span>") + "</td></tr>";
     });
     if (!(it.meas || []).length) h += "<tr><td colspan='" + (kg ? 10 : 9) + "' class='muted'>No measurement rows. The quantity typed in the item row is used. Add rows to calculate No. × L × B × D × factor.</td></tr>";
     h += "</tbody></table></div>";
@@ -548,6 +548,23 @@
   function fileName(which) { var n = (S.est.cur.name || "estimate").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "estimate"; var lab = XL.filter(function (x) { return x[0] === which; })[0][1]; return n + (which === "all" ? "" : " - " + lab) + ".xlsx"; }
 
   /* ---------- events ---------- */
+  /* measurement rows: drag the grip at the left of a row to move it up or down (mouse and touch) */
+  (function () {
+    var drag = null, MARK = "inset 0 3px 0 #0b7a5c", MARKB = "inset 0 -3px 0 #0b7a5c";
+    function clear() { if (drag && drag.over) drag.over.style.boxShadow = ""; }
+    function rowAt(x, y) { var el = document.elementFromPoint(x, y), tr = el && el.closest && el.closest("tr[data-mrow]"); return tr && tr.dataset.mrow.split("|")[0] === drag.item ? tr : null; }
+    document.addEventListener("pointerdown", function (e) { var g = e.target.closest && e.target.closest("[data-mdrag]"); if (!g || (e.button != null && e.button > 0)) return; var k = g.dataset.mdrag.split("|"), tr = g.closest("tr");
+      drag = { item: k[0], from: +k[1], tr: tr, over: null, after: false, id: e.pointerId }; tr.style.opacity = "0.45"; document.body.style.cursor = "grabbing"; e.preventDefault(); });
+    document.addEventListener("pointermove", function (e) { if (!drag || e.pointerId !== drag.id) return; e.preventDefault(); var tr = rowAt(e.clientX, e.clientY); clear(); drag.over = tr; if (!tr) return;
+      var r = tr.getBoundingClientRect(); drag.after = e.clientY > r.top + r.height / 2; tr.style.boxShadow = drag.after ? MARKB : MARK;
+      if (e.clientY < 70) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 14); }, { passive: false });
+    function end(e, cancel) { if (!drag || (e && e.pointerId !== drag.id)) return; var dg = drag; clear(); dg.tr.style.opacity = ""; document.body.style.cursor = ""; drag = null;
+      if (cancel || !dg.over) return; var to = +dg.over.dataset.mrow.split("|")[1] + (dg.after ? 1 : 0); if (to > dg.from) to--; if (to === dg.from) return;
+      change(function () { var it = findItem(dg.item); if (!it || !it.meas || !it.meas[dg.from]) return; var row = it.meas.splice(dg.from, 1)[0]; it.meas.splice(Math.max(0, Math.min(it.meas.length, to)), 0, row); }); }
+    document.addEventListener("pointerup", function (e) { end(e, false); });
+    document.addEventListener("pointercancel", function (e) { end(e, true); });
+    document.addEventListener("keydown", function (e) { if (drag && e.key === "Escape") end(null, true); });
+  })();
   document.addEventListener("input", function (e) {
     var t = e.target, d = doc();
     if (t.id === "add-q") { S.est.addQ = t.value; U.render(); return; }
@@ -672,6 +689,8 @@
     if (t.id === "add-part") { change(function () { var n = d.parts.length, id = EP.uid(); d.parts.push({ id: id, name: "Part " + String.fromCharCode(65 + n) }); S.est.part = id; }); return; }
     if (ds.pdel) { if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Click again to delete"; return; } change(function () { d.parts = d.parts.filter(function (p) { return p.id !== ds.pdel; }); d.items = d.items.filter(function (i) { return i.part !== ds.pdel; }); }); return; }
     if (ds.qcvp) { var qv = ds.qcvp.split("|"); S.est.cvOpen = qv[0]; change(function () { var it = findItem(qv[0]); if (!it) return; var iu = EP.itemInfo(it).unit; if (qv[1] === "") { delete it.qu; delete it.qk; delete it.qsz; return; } it.qu = qv[1]; var one = EP.units.conv(1, iu, qv[1]); it.qsz = String(+one.toPrecision(7)); it.qk = String(1 / one); }); return; }
+    if (ds.mins) { var mi = ds.mins.split("|"); change(function () { var it = findItem(mi[0]), ri = +mi[1]; if (it && it.meas && it.meas[ri]) { var kk = it.meas[ri].k === "-" ? "-" : "+"; it.meas.splice(ri + 1, 0, { k: kk, d: "", n: "1" }); } });
+      setTimeout(function () { var n = document.getElementById("m-" + mi[0] + "-" + (+mi[1] + 1) + "-d"); if (n) n.focus(); }, 30); return; }
     if (ds.mdup) { var mdp = ds.mdup.split("|"); change(function () { var it = findItem(mdp[0]), ri = +mdp[1]; if (it && it.meas && it.meas[ri]) { var cp = JSON.parse(JSON.stringify(it.meas[ri])); delete cp.src; it.meas.splice(ri + 1, 0, cp); } }); return; }
     if (ds.madd) { var m = ds.madd.split("|"); change(function () { var it = findItem(m[0]); it.meas = it.meas || []; it.meas.push({ k: m[1], d: "", n: m[1] === "+" || m[1] === "-" ? "1" : "" }); }); setTimeout(function () { var it = findItem(m[0]), ri = it.meas.length - 1, n = document.getElementById("m-" + it.id + "-" + ri + "-d"); if (n) n.focus(); }, 60); return; }
     if (ds.mdel) { var md = ds.mdel.split("|"); change(function () { findItem(md[0]).meas.splice(+md[1], 1); }); return; }

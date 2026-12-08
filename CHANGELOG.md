@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z183
+- Measurement rows: drag grip to reorder (pointer events, mouse and touch), insert-below button.
+- Users: Delete user (super admin) via rpc admin_delete_user — server/delete_user.sql must be run once; not run against the live database by the developer.
+
 ## 2026.11.21-z182
 - Planner build: connectivity pass adds a door between reached and unreached rooms (passage first).
 - autocam: lead-in clamped at boundary walls; stair-well centre skipped before climbing; stair approach detour kept inside the stair room; outside-door part holding the stair is toured last and continues upstairs.
