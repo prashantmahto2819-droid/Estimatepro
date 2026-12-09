@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z187
+- templates.json m_msb: section "Writing boards & notice boards" (9 NS items; no SOR item exists for these — built from DAR basic rates with aluminium frame at DSR 21.1.1.1). Market lines indicative.
+
 ## 2026.11.21-z186
 - templates.json: market category m_msb "Sign boards & signage" (5 retro-reflective ACP / box-pipe items edited from DSR 16.59 / 16.60, 11 market sign types, SOR references); first four also under Road safety. Market lines are indicative, not collected quotations.
 
