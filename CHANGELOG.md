@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z188
+- EP.STEEL: box pipe SHS / RHS (IS 4923, weight from section area) and MS round pipe (IS 1161) added to the steel section list.
+
 ## 2026.11.21-z187
 - templates.json m_msb: section "Writing boards & notice boards" (9 NS items; no SOR item exists for these — built from DAR basic rates with aluminium frame at DSR 21.1.1.1). Market lines indicative.
 
