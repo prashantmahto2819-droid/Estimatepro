@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z186
+- templates.json: market category m_msb "Sign boards & signage" (5 retro-reflective ACP / box-pipe items edited from DSR 16.59 / 16.60, 11 market sign types, SOR references); first four also under Road safety. Market lines are indicative, not collected quotations.
+
 ## 2026.11.21-z185
 - Basic rates: Carriage tab (names starting Carriage / Cartage), bulk set-to-0 and reset. Bulk buttons not exercised against the server by the developer.
 
