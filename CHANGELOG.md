@@ -3,6 +3,9 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z191
+- New rate books loaded in the background: CG WRD SOR 2025 (cgwrd25.json, 1207 items) and CG PHED USOR 2020 (cgphed20.json, 7416 items; plant rates converted from lakh to rupees). Read from the uploaded PDFs; rows without their own number in the book get labels like (i), (a) or the size / class. EP.addBookData added in engine.js; loader js/books-cg.js.
+
 ## 2026.11.21-z190
 - Add-item bar: Chapter list (per rate book, with item counts). A picked chapter lists all its items; typed words search only inside it. The chapter stays picked for the next item.
 - Measurement steel section: two lists, section type first, then sizes of that type only.

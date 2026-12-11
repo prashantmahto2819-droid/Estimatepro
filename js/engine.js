@@ -89,6 +89,13 @@
     }
     ["cpwd", "cpwd23", "mp25", "mp", "em22"].forEach(function (bk) { var B = BOOKS[bk]; if (!B || EP.usage[bk]) return; EP.usage[bk] = {}; if (B.an) for (var k in B.an) B.an[k].L.forEach(function (l) { if (l[0]) EP.usage[bk][l[0]] = (EP.usage[bk][l[0]] || 0) + 1; }); });
   }
+  /* extra plain rate books (no analysis) given as {items:[[code, desc, unit, rate, ch, book]], ch:{}, meta:{}} */
+  EP.addBookData = function (id, data, meta) {
+    if (!data || !data.items) return null;
+    var list = data.items.map(function (x) { return { code: x[0], desc: x[1], unit: x[2], sor: x[3], ch: String(x[4]), book: x[5] != null ? x[5] : null }; });
+    var b = addBook(id, { name: meta.name, short: meta.short || meta.name, long: meta.long }, list, data.ch, { round: meta.round || 1, meta: data.meta || null, note: meta.note || "" });
+    EP.bump(); return b;
+  };
   EP.loadLate = function (mppwd25, em22) { addLate(mppwd25, em22); if (EP._approved) EP.addApproved(EP._approved); EP.bump(); };
   EP.loadUserSors = function (sors, items) {
     Object.keys(BOOKS).forEach(function (k) { if (k.indexOf("u:") === 0) delete BOOKS[k]; });
