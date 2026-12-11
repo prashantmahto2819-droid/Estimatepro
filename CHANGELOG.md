@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z192
+- CG books cross-checked against the PDFs (every rate-column number accounted for). PHED: 35 rows with unit 'Per' added, 34.18.4 (printed 24.18.4) and 34.20.45 second row added. WRD: unit of 10.97 fixed.
+- Basic rates for CG WRD SOR 2025 (Annexure IV general and gate materials, general instruction 35, royalty table, Annexure V wages for all trades) and CG PHED USOR 2020 (Annexure 1 issue rates); shown in Basic rates, usable in analyses, overridable.
+- NS add-ons: cgwrd25 14.5%, cgphed20 16%; Start-analysis buttons for both.
+
 ## 2026.11.21-z191
 - New rate books loaded in the background: CG WRD SOR 2025 (cgwrd25.json, 1207 items) and CG PHED USOR 2020 (cgphed20.json, 7416 items; plant rates converted from lakh to rupees). Read from the uploaded PDFs; rows without their own number in the book get labels like (i), (a) or the size / class. EP.addBookData added in engine.js; loader js/books-cg.js.
 

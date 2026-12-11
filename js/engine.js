@@ -93,7 +93,7 @@
   EP.addBookData = function (id, data, meta) {
     if (!data || !data.items) return null;
     var list = data.items.map(function (x) { return { code: x[0], desc: x[1], unit: x[2], sor: x[3], ch: String(x[4]), book: x[5] != null ? x[5] : null }; });
-    var b = addBook(id, { name: meta.name, short: meta.short || meta.name, long: meta.long }, list, data.ch, { round: meta.round || 1, meta: data.meta || null, note: meta.note || "" });
+    var b = addBook(id, { name: meta.name, short: meta.short || meta.name, long: meta.long }, list, data.ch, { round: meta.round || 1, meta: data.meta || null, note: meta.note || "", basic: data.basic || null, basicNote: meta.basicNote || meta.name });
     EP.bump(); return b;
   };
   EP.loadLate = function (mppwd25, em22) { addLate(mppwd25, em22); if (EP._approved) EP.addApproved(EP._approved); EP.bump(); };
@@ -429,7 +429,9 @@
                  secl: [{ p: "1", l: "WC (water charges)" }, { p: "15", l: "CP (contractor's profit)" }],
                  mp: [{ p: "10", l: "Overhead charges" }, { p: "10", l: "Contractor's profit" }],
                  em22: [{ p: "14.05", l: "GST 12 % on works contract (multiplying factor 0.1405)" }, { p: "15", l: "Overheads & profit" }],
-                 mp25: [{ p: "12", l: "Overhead charges (MoRTH SDB 2019, small project)" }, { p: "10", l: "Contractor's profit" }] };
+                 mp25: [{ p: "12", l: "Overhead charges (MoRTH SDB 2019, small project)" }, { p: "10", l: "Contractor's profit" }],
+                 cgwrd25: [{ p: "14.5", l: "Contractor's profit 10% + overheads 2.5% + sundries 1% + labour cess 1% (CG WRD SOR 2025, general instruction 6)" }],
+                 cgphed20: [{ p: "16", l: "Contractor's profit 10% + T&P 1% + sundries 3% + water 1% + labour welfare cess 1% (CG PHED USOR 2020, general note 15)" }] };
   function quoteRate(l) {
     var qs = (l.qs || []).map(function (x) { return EP.ev(x.r); }).filter(function (v) { return v != null && v > 0; });
     if (qs.length) return l.pick === "avg" ? qs.reduce(function (a, b) { return a + b; }, 0) / qs.length : Math.min.apply(null, qs);
