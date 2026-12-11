@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z190
+- Add-item bar: Chapter list (per rate book, with item counts). A picked chapter lists all its items; typed words search only inside it. The chapter stays picked for the next item.
+- Measurement steel section: two lists, section type first, then sizes of that type only.
+
 ## 2026.11.21-z189
 - New estimate tab "Plinth area estimate": preliminary estimate from CPWD Plinth Area Rates 2023 (rates as on 01.04.2023, read from the book, pages 3 to 9). Buildings / blocks by type and structure, extras 1.3 to 1.8, services 2.0, lifts 3.0, tanks 4.0, site development 5.0 (by quantity or by the note 3 percentage), specialised E&M 6.0, two cost indices, contingencies, departmental charges, Print / PDF and Excel. Stored in the project as doc.par; rates can be overridden.
 

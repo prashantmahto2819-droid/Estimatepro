@@ -221,7 +221,7 @@
     var h = '<div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg" role="group" aria-label="Parts">' + d.parts.map(function (p) { var n = EP.partItems(d, p.id).length; return '<button type="button" data-part="' + esc(p.id) + '" aria-pressed="' + (p.id === pid) + '">' + esc(p.name) + ' <span class="cnt">(' + n + ")</span></button>"; }).join("") + "</div>" + (R ? "" : '<button type="button" class="btn ghost sm" id="add-part">+ Add part</button>') + "</div>";
     if (!R && S.est.repl) h += replBar(d);
     if (!R && !S.est.repl) h += dupBar(d, pid);
-    if (!R) h += '<div class="row add-row"><div class="grow" style="position:relative"><input id="add-q" class="in" style="width:100%" placeholder="Add item to ' + esc(partName(d, pid)) + ': code (6.34.2, 3.3) or words — English or site words (gitti, sariya, khudai, pcc, wbm)" aria-label="Search items to add" autocomplete="off" value="' + esc(S.est.addQ) + '">' + addDropdown() + '</div><select class="in" id="add-book" aria-label="Search in" style="width:auto">' + bookOpts() + '</select><button type="button" class="btn sec" id="add-x">+ Non-SOR (NS) item</button><button type="button" class="btn sec" data-sub="sugg" title="Buildings, roads, drains, culverts, garden, dust suppression, interior, cladding…">Browse by work type</button></div>';
+    if (!R) h += '<div class="row add-row"><div class="grow" style="position:relative"><input id="add-q" class="in" style="width:100%" placeholder="Add item to ' + esc(partName(d, pid)) + ': code (6.34.2, 3.3) or words — English or site words (gitti, sariya, khudai, pcc, wbm)" aria-label="Search items to add" autocomplete="off" value="' + esc(S.est.addQ) + '">' + addDropdown() + '</div><select class="in" id="add-book" aria-label="Search in" style="width:auto">' + bookOpts() + '</select><select class="in" id="add-ch" aria-label="Chapter" style="width:auto;max-width:260px">' + chOpts() + '</select><button type="button" class="btn sec" id="add-x">+ Non-SOR (NS) item</button><button type="button" class="btn sec" data-sub="sugg" title="Buildings, roads, drains, culverts, garden, dust suppression, interior, cladding…">Browse by work type</button></div>';
     var items = EP.partItems(d, pid), V = view(), cw = (V.cw || CW0).map(function (w, i) { return Math.max(CWMIN[i] || 24, w); }), secOn = !!V.sec;
     /* view bar: section-wise or plain list, full descriptions, column widths (like Excel: drag a column border) */
     var fq = S.est.find || "";
@@ -286,7 +286,7 @@
           "<td class='num'>" + inp("no", "1") + "</td><td colspan='3'><select class='in small' data-mm='" + k + "' aria-label='How'" + (R ? " disabled" : "") + ">" + Object.keys(EP.REFMODE).map(function (m) { return "<option value='" + m + "'" + ((r.m || "x") === m ? " selected" : "") + ">" + EP.REFMODE[m] + "</option>"; }).join("") + "</select></td><td class='num'>" + inp("n", r.m === "pct" ? "% e.g. 1" : r.m === "kgcum" ? "kg e.g. 50" : "1") + (r.m === "pct" ? "<span class='unit-s'>%</span>" : r.m === "kgcum" ? "<span class='unit-s'>kg/cum</span>" : "") + "</td>";
       } else {
         h += "<td>" + inp("d", r.k === "-" ? "e.g. Door D1" : r.k === "h" ? "Heading, e.g. Main building (sizes optional)" : "e.g. Main building", "wide") + (r.src && r.src.cad ? "<div class='muted' style='font-size:11px;margin-top:2px' title='Measured in CAD Studio on " + esc(new Date(r.src.at).toLocaleString("en-IN")) + "'>📐 From drawing “" + esc(r.src.name || "") + "” (" + ({ L: "length", A: "area", V: "area × depth", VL: "length × width × depth", N: "count", M: "weight" }[r.src.kind] || "") + ")</div>" : "") + "</td>";
-        if (kg) h += "<td><select class='in small' data-msec='" + k + "' aria-label='Steel section'" + (R ? " disabled" : "") + "><option value=''>—</option>" + steelOptions(r.sec) + "</select></td>";
+        if (kg) { var sg0 = steelGroup(r); h += "<td><select class='in small' data-msecg='" + k + "' aria-label='Steel section type'" + (R ? " disabled" : "") + ">" + steelGroups(sg0) + "</select>" + (sg0 ? "<select class='in small' data-msec='" + k + "' aria-label='Steel section'" + (R ? " disabled" : "") + " style='margin-top:3px'><option value=''>— pick size —</option>" + steelOptions(r.sec, sg0) + "</select>" : "") + "</td>"; }
         var fph = r.sec === "__pct" ? "% e.g. 1" : r.sec === "__manual" ? "kg/m" : r.sec ? "" : "×";
         h += "<td class='num'>" + inp("n") + "</td><td class='num'>" + inp("l") + "</td><td class='num'>" + inp("b") + "</td><td class='num'>" + inp("h") + "</td><td class='num'>" + inp("f", fph) + (r.sec === "__pct" ? "<span class='unit-s'>%</span>" : r.sec === "__manual" ? "<span class='unit-s'>kg/m</span>" : "") + "</td>";
       }
@@ -327,10 +327,12 @@
       (d.parts.length > 1 && !R ? "<label class='fld'><span class='lbl'>Move to part</span><select class='in' data-mvpart='" + it.id + "'>" + d.parts.map(function (p) { return "<option value='" + esc(p.id) + "'" + (p.id === it.part ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select></label>" : "") + "</div>";
     return h + "</div>";
   }
-  function steelOptions(sel) {
-    var g = null, h = "<optgroup label='Manual'>" + EP.STEEL_SPECIAL.map(function (s) { return "<option value='" + s[0] + "'" + (s[0] === sel ? " selected" : "") + ">" + esc(s[1]) + "</option>"; }).join("") + "</optgroup>";
-    EP.STEEL.forEach(function (s) { if (s[3] !== g) { if (g) h += "</optgroup>"; g = s[3]; h += "<optgroup label='" + esc(g) + "'>"; } h += "<option value='" + esc(s[0]) + "'" + (s[0] === sel ? " selected" : "") + ">" + esc(s[0]) + " — " + s[1] + (/plate/i.test(s[0]) ? " kg/sqm" : " kg/m") + "</option>"; });
-    return h + "</optgroup>";
+  /* steel: first the type (plate, ISA, ISMC, box pipe …), then only the sizes of that type */
+  function steelGroup(r) { if (r.sec) { if (r.sec.indexOf("__") === 0) return "Manual"; var st = EP.STEEL.filter(function (s) { return s[0] === r.sec; })[0]; if (st) return st[3]; } return r.sg || ""; }
+  function steelGroups(sel) { var gs = ["Manual"]; EP.STEEL.forEach(function (s) { if (gs.indexOf(s[3]) < 0) gs.push(s[3]); }); return "<option value=''>— section type —</option>" + gs.map(function (g) { var n = g === "Manual" ? EP.STEEL_SPECIAL.length : EP.STEEL.filter(function (s) { return s[3] === g; }).length; return "<option value='" + esc(g) + "'" + (g === sel ? " selected" : "") + ">" + esc(g === "Manual" ? "Manual / steel %" : g) + " (" + n + ")</option>"; }).join(""); }
+  function steelOptions(sel, grp) {
+    if (grp === "Manual") return EP.STEEL_SPECIAL.map(function (s) { return "<option value='" + s[0] + "'" + (s[0] === sel ? " selected" : "") + ">" + esc(s[1]) + "</option>"; }).join("");
+    return EP.STEEL.filter(function (s) { return !grp || s[3] === grp; }).map(function (s) { return "<option value='" + esc(s[0]) + "'" + (s[0] === sel ? " selected" : "") + ">" + esc(s[0]) + " — " + s[1] + (/plate/i.test(s[0]) ? " kg/sqm" : " kg/m") + "</option>"; }).join("");
   }
   function searchItems(q, lim) {
     q = q.trim().toLowerCase(); if (!q) return [];
@@ -359,7 +361,35 @@
   }
   function rowBtn(b, it, q) { var d0 = doc(), inP = d0 && dupe(d0, curPart(), b, it.code); return '<button type="button" data-add="' + b + "|" + esc(it.code) + '"><span><span class="sw ' + (b.indexOf("u:") === 0 ? "u" : b) + '"></span><strong>' + esc(it.code) + '</strong><br><span class="muted" style="font-size:11px">' + esc(EP.BOOKS[b].name) + '</span>' + (inP ? '<br><span class="badge ed" style="font-size:10px">In this part</span>' : "") + (EP.anOf(b, it.code) && EP.anOf(b, it.code).far != null ? '<br><span class="badge warn" style="font-size:10px" title="The MoRTH analysis with the same description differs a lot from the SOR rate">Check analysis</span>' : "") + '</span><span class="desc">' + hl(it.desc, q) + '</span><span class="num">₹' + inr(it.sor) + "/" + esc(it.unit) + '<span class="ddi" role="button" tabindex="-1" title="Show full description" aria-label="Show full description">i</span></span></button>'; }
   function nsBtn(n, q) { var c = EP.nsCalc(n.data || {}), r = c ? c.rate : EP.ev(n.data && n.data.sor); return '<button type="button" class="nsrow" data-addns="' + esc(n.id) + '"><span><span class="badge ed">My NS</span></span><span class="desc">' + hl(n.name, q) + '</span><span class="num">' + (r != null ? "₹" + inr(r) + "/" : "") + esc(n.unit || "") + "</span></button>"; }
+  /* chapters of a rate book: [ch, name, count], in book order */
+  function chOf(it) { return String(it.ch != null && it.ch !== "" ? it.ch : String(it.code || "").split(".")[0]); }
+  function chNum(c) { var m = String(c).match(/^(\d+)(?:\.(\d+))?/); return m ? +m[1] + (m[2] ? +("0." + m[2]) : 0) : 1e6; }
+  function chapters(b) {
+    var B = EP.BOOKS[b]; if (!B) return []; if (B._chs) return B._chs;
+    var n = {}, order = []; B.list.forEach(function (it) { var c = chOf(it); if (!n[c]) { n[c] = 0; order.push(c); } n[c]++; });
+    order.sort(function (a, c) { return chNum(a) - chNum(c) || (a < c ? -1 : a > c ? 1 : 0); });
+    return (B._chs = order.map(function (c) { return [c, (B.ch && B.ch[c]) || "", n[c]]; }));
+  }
+  function chOpts() {
+    var cur = S.est.addCh || "", bk = S.est.addBook || "all", h = '<option value="">' + (bk === "all" ? "Chapter: all books" : "All chapters") + "</option>";
+    var books = bk === "all" ? Object.keys(EP.BOOKS) : EP.BOOKS[bk] ? [bk] : [];
+    books.forEach(function (b) {
+      var L = chapters(b); if (!L.length) return;
+      h += '<optgroup label="' + esc(EP.BOOKS[b].name) + '">' + L.map(function (c) { var v = b + "|" + c[0]; return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(c[0] + (c[1] ? " · " + c[1] : "") + " (" + c[2] + ")") + "</option>"; }).join("") + "</optgroup>";
+    });
+    return h;
+  }
   function addDropdown() {
+    var ach = S.est.addCh || "", ab = ach.split("|")[0], ac = ach.split("|").slice(1).join("|");
+    if (ach && EP.BOOKS[ab]) {
+      if (!S.est.addFocus) return "";
+      var q0 = String(S.est.addQ || "").trim(), inCh = EP.BOOKS[ab].list.filter(function (it) { return chOf(it) === ac; });
+      if (q0) { var ok = {}; (U.searchItems ? U.searchItems(q0, 5000, { book: ab }) : searchItems(q0, 5000)).forEach(function (r) { if (r.b === ab) ok[r.it.code] = r.s || 1; }); inCh = inCh.filter(function (it) { return ok[it.code]; }).sort(function (a, c) { return ok[c.code] - ok[a.code]; }); }
+      var nm = (EP.BOOKS[ab].ch && EP.BOOKS[ab].ch[ac]) || "";
+      var hh = '<div class="dd"><div class="dd-h">' + esc(EP.BOOKS[ab].name) + " — Chapter " + esc(ac) + (nm ? " · " + esc(nm) : "") + " (" + inCh.length + (q0 ? " matching" : " items") + ")</div>";
+      if (!inCh.length) hh += '<div class="empty">No item in this chapter matches “' + esc(q0) + "”.</div>";
+      return hh + inCh.slice(0, 600).map(function (it) { return rowBtn(ab, it, q0); }).join("") + "</div>";
+    }
     var q = S.est.addQ || "", bk = S.est.addBook || "all", h;
     if (!q.trim()) {
       if (!S.est.addFocus) return "";
@@ -593,13 +623,15 @@
   document.addEventListener("change", function (e) {
     var t = e.target, ds = t.dataset, d = doc();
     if (t.id === "est-owner") { U.watchEst(t.value); return; }
-    if (t.id === "add-book") { S.est.addBook = t.value; S.est.addFocus = true; U.render(); setTimeout(function () { var n = document.getElementById("add-q"); if (n) n.focus(); }, 30); return; }
+    if (t.id === "add-ch") { S.est.addCh = t.value; if (t.value) { var cb = t.value.split("|")[0]; if ((S.est.addBook || "all") !== "all" && S.est.addBook !== cb) S.est.addBook = cb; } S.est.addFocus = true; U.render(); setTimeout(function () { var n = document.getElementById("add-q"); if (n) n.focus(); }, 30); return; }
+    if (t.id === "add-book") { S.est.addBook = t.value; if (S.est.addCh && t.value !== "all" && S.est.addCh.split("|")[0] !== t.value) S.est.addCh = ""; S.est.addFocus = true; U.render(); setTimeout(function () { var n = document.getElementById("add-q"); if (n) n.focus(); }, 30); return; }
     if (!d || ro()) return;
     if (ds.qcv && t.type === "checkbox") { var qc = ds.qcv.split("|"); change(function () { var it = findItem(qc[0]); if (it) { if (t.checked) it.qceil = true; else delete it.qceil; } }); return; }
     if (ds.mk) { var p = ds.mk.split("|"); change(function () { var it = findItem(p[0]), r = it.meas[+p[1]]; r.k = t.value; if (r.k === "bbs") { if (!r.dia) r.dia = "10"; if (!r.sh) r.sh = "st"; if (!r.mem) r.mem = "slab"; if (!r.lvl) r.lvl = "above"; r.uf = EP.unitFactor(EP.itemInfo(it).unit); } }); }
     else if (ds.mref) { var a = ds.mref.split("|"); change(function () { var rw = findItem(a[0]).meas[+a[1]]; rw.ref = t.value; delete rw.sub; }); }
     else if (ds.msub) { var aS = ds.msub.split("|"); change(function () { var rw = findItem(aS[0]).meas[+aS[1]]; if (t.value) rw.sub = t.value; else delete rw.sub; }); }
     else if (ds.mm) { var b = ds.mm.split("|"); change(function () { var r = findItem(b[0]).meas[+b[1]]; r.m = t.value; if (t.value === "kgcum" && !r.n) r.n = "50"; }); }
+    else if (ds.msecg) { var cg = ds.msecg.split("|"); change(function () { var r = findItem(cg[0]).meas[+cg[1]]; if (steelGroup(r) === t.value) return; r.sg = t.value; if (r.sec) { if (r.sec === "__pct") r.f = ""; else if (EP.steel(r.sec)) r.f = ""; r.sec = ""; } }); }
     else if (ds.msec) { var c = ds.msec.split("|"); change(function () { var r = findItem(c[0]).meas[+c[1]], st = EP.steel(t.value); var was = r.sec; r.sec = t.value || ""; if (st) r.f = String(st[1]); else if (t.value === "__pct" || was === "__pct") r.f = ""; }); }
     else if (ds.mvpart) { var mi = findItem(ds.mvpart), md = mi && (mi.b === "x" ? dupe(doc(), t.value, "x", null, mi.x && mi.x.libId, mi.id) : dupe(doc(), t.value, mi.b, mi.c, null, mi.id)); if (md) { var key = mi.id + "|" + t.value; if (S.est.mvAsk === key) { S.est.mvAsk = null; var mm; UN.t = 0; change(function (dd) { mm = U.mergeItems(dd, mi, md); }, false); S.est.part = md.part; S.est.open = {}; S.est.open[md.id] = true; U.render(); U.toast("Measurements merged into the same item in " + partName(doc(), md.part)); return; } S.est.mvAsk = key; t.value = mi.part; U.toast("Not moved — " + dupeMsg(doc(), md).replace(" Opened it — add more measurement rows there instead.", "") + " Choose that part once more to merge the measurements into it."); return; } change(function () { findItem(ds.mvpart).part = t.value; }); }
     else if (ds.doc === "basis") { change(function () { d.basis = t.value; }); }
