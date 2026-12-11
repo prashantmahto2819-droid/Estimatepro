@@ -1,8 +1,9 @@
 # Estimate Pro — pending work (kept with the code; not published)
 
-Last updated at version 2026.11.21-z193
+Last updated at version 2026.11.21-z194
 
 ## A. Waiting for the owner
+0. (-z194) Packages: run `server/plans.sql` once in Supabase, then test sign-up of a new account and set a test user's package in Users. Send the prices of each package (1 / 6 / 12 months, Office per seat per year) — they go into js/plansdef.js. Decide the name, GST registration and the domain (app.vividbrandify.com or a new one) before Razorpay and the move to the Vivid Brandify Cloudflare account.
 1. Server work: (-z21) module switches and a shared library of blocks and hatch patterns are built — the owner has to run `server/shared.sql` once in Supabase, then check that a switched-off module disappears for a normal user. Still open: shared 3D models / cut-outs / material pictures (large files — need Supabase Storage), WhatsApp update messages with real pictures attached (needs a sending gateway; links to the pictures are already added).
 2. Files to supply (use only files with a licence that allows commercial use):
    - GLB models, a few of each kind, small files (ideally under 2–5 MB, not Draco-compressed). The owner can add them himself with Library → "＋ Add 3D models to my library (GLB)" (kept on that device); to ship them to every user they must come to the build session or the shared server library:

@@ -3,6 +3,11 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z194
+- Packages and modules: js/plansdef.js (modules est/design/cad/bim/team, packages est/design/studio/office, prices null = 'price soon'), js/plans.js (EP.plan.has, capture-phase click gate on selectors for locked modules, 🔒 marks, upgrade window linking pricing.html?need=, locked open tab returns to Estimates, super admin package select per user in Users). No package on the account = everything open; admins always open; until server/plans.sql is run nothing is locked.
+- server/plans.sql: profiles.plan / profiles.modules, my_plan(), admin_plans(), admin_set_plan(), trigger ep_guard_profile (only admins or the server change plan, modules, role, licence dates, device limit, blocked; an empty field may be filled once).
+- pricing.html (packages and module comparison from plansdef.js); Packages link on the home page, Terms, Privacy and Credits.
+
 ## 2026.11.21-z193
 - SOR item analyses (Analysis check > Make a rate analysis): HEMM machines priced by the SECL / CMPDI owning & operating method can be picked (line type h, live rate via EP.hemmCalc); HPC wages H101-H104 and HEMM diesel H001 now searchable there.
 - CG PHED: codes 8.4a / 8.4b read, units 'Per …' completed from the next line, column titles fixed for 4.41, 4.47, 6.17, 6.18 and 1.19, glued section headings removed, 20.19 (ii) (printed as (i)), book order kept. CG WRD: 10.07 / 10.44 units, sub-item order.

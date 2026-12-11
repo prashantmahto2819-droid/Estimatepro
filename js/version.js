@@ -1,5 +1,5 @@
 /* App version + "what's new" — the super admin is offered to send this on WhatsApp after each upload. Change both with every release. */
-window.EP_VER = "2026.11.21-z193";
-window.EP_NOTES = "Machinery at SECL rates in any item analysis: in \u201cMake a rate analysis\u201d, search excavator, JCB or HEMM and pick the SECL / CMPDI owning & operating rate per hour (it follows your diesel and HPC wage rates in Basic rates). CG PHED and WRD books corrected further: valve and tap column names, units, item 8.4a / 8.4b, 20.19 (ii), section headings removed from descriptions.";
+window.EP_VER = "2026.11.21-z194";
+window.EP_NOTES = "Packages: the app is now divided into modules \u2014 Estimate (in every package), Structural design, CAD drafting, BIM 3D + Building Planner and Team approvals \u2014 with four packages (Estimate, Estimate + Design, Studio, Office). A button of a module outside your package shows \ud83d\udd12 and tells you which package has it. Accounts without a package keep everything open. New Packages page with the comparison.";
 /* pictures of this update: [file in /updates, caption]. Shown to the owner with the WhatsApp "what's new" message. */
 window.EP_PICS = [];

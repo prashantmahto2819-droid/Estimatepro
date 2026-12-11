@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packages and pricing · Estimate Pro by Vividbrandify</title>
+<meta name="description" content="Estimate Pro packages: Estimate, Estimate + Design, Studio and Office — what each one holds.">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="legal.css">
+<style>
+main{max-width:1080px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0 8px}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.card.best{border:2px solid var(--brand)}
+.card.need{box-shadow:0 0 0 3px var(--brand-soft)}
+.card h2{margin:0;font-size:18px}
+.card .en{color:var(--muted);font-size:13px;margin-top:-6px}
+.card .for{font-size:13px;color:var(--muted);min-height:40px}
+.card .price{font:700 22px var(--display);color:var(--brand)}
+.card .price small{font:400 13px var(--sans);color:var(--muted)}
+.card ul{margin:0;padding-left:18px;font-size:14px}
+.tag{display:inline-block;background:var(--brand);color:#fff;border-radius:99px;padding:1px 10px;font-size:12px;align-self:flex-start}
+.btn{display:inline-block;text-align:center;background:var(--brand);color:#fff;border-radius:6px;padding:9px 14px;text-decoration:none;font-weight:600;margin-top:auto}
+.btn.ghost{background:transparent;color:var(--brand-text);border:1px solid var(--line)}
+td.y{text-align:center;color:#1b7f3b;font-weight:700}td.n{text-align:center;color:var(--muted)}
+th.c{text-align:center}
+.mod b{display:block}
+.mod span{color:var(--muted);font-size:13px}
+.notice{background:var(--brand-soft);border-radius:8px;padding:12px 14px;margin:10px 0}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="logo.png" alt=""><a class="nm" href="./">ESTIMATE PRO</a><nav><a href="./">Home</a><a href="pricing.html" aria-current="page">Packages</a><a href="app.html">Open the app</a><a href="./#contact">Contact</a></nav></div></header>
+<main>
+<h1>पैकेज / Packages</h1>
+<p class="meta">हर पैकेज में <b>एस्टीमेट</b> मिलता है; बड़े पैकेज में डिज़ाइन, CAD, 3D और टीम के मॉड्यूल जुड़ते जाते हैं। नए अकाउंट को <b>7 दिन</b> सब कुछ फ़्री मिलता है।<br>
+Every package includes Estimate; bigger packages add Design, CAD, 3D and Team modules. New accounts get everything free for 7 days.</p>
+<div id="need" class="notice" hidden></div>
+<div class="cards" id="cards"></div>
+<p class="notice" id="buy">ऑनलाइन भुगतान जल्द शुरू होगा। तब तक पैकेज लेने के लिए <a href="./#contact">संपर्क करें</a> — अकाउंट हम चालू कर देंगे।<br>
+Online payment is coming soon. Until then, <a href="./#contact">contact us</a> to buy a package and we will activate your account.</p>
+
+<h2>हर मॉड्यूल में क्या है / What each module holds</h2>
+<div class="tw"><table id="cmp"></table></div>
+
+<h2>नियम / Good to know</h2>
+<ul>
+<li>पैकेज बदलने या ख़त्म होने पर आपका कोई डेटा नहीं मिटता। लाइसेंस ख़त्म होने के बाद भी आप अपने एस्टीमेट खोल और Excel में निकाल सकते हैं।<br><span class="meta">Changing or ending a package never deletes your work; after the licence ends you can still open and export your estimates.</span></li>
+<li>जो मॉड्यूल आपके पैकेज में नहीं है, उसका बटन 🔒 के साथ दिखता है; दबाने पर बताता है कि वह किस पैकेज में है।<br><span class="meta">Buttons of modules outside your package show 🔒 and tell you which package has them.</span></li>
+<li>एक अकाउंट एक व्यक्ति के लिए है। ज़्यादा डिवाइस चाहिए तो अतिरिक्त डिवाइस जोड़ी जा सकती है।<br><span class="meta">One account is for one person; extra devices can be added.</span></li>
+<li>ऑफ़िस पैकेज हर सदस्य की सीट के हिसाब से है, एक बिल में।<br><span class="meta">The Office package is priced per member seat, on one bill.</span></li>
+</ul>
+<p class="meta">See also: <a href="terms.html">Terms of Service</a> · <a href="privacy.html">Privacy Policy</a></p>
+</main>
+<footer>© 2026 Vividbrandify · <a href="./">Home</a> · <a href="pricing.html">Packages</a> · <a href="app.html">Open the app</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy Policy</a> · <a href="./#contact">Contact</a></footer>
+<script src="js/plansdef.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PL = window.EP_PLANS, $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function rs(n) { return "₹" + Number(n).toLocaleString("en-IN"); }
+  var need = (new URLSearchParams(location.search).get("need") || "").replace(/[^a-z]/g, "");
+  if (need && PL.MODULES[need]) { $("need").hidden = false; $("need").innerHTML = "🔒 <b>" + esc(PL.MODULES[need].hi) + "</b> (" + esc(PL.MODULES[need].en) + ") इन पैकेज में है — नीचे हाइलाइट किए गए हैं।"; }
+  function priceHtml(p) {
+    var pr = p.price || {}, rows = [["m1", "/ महीना"], ["m6", "/ 6 महीने"], ["m12", "/ साल"]].filter(function (k) { return k[0] in pr; });
+    var set = rows.filter(function (k) { return pr[k[0]] != null; });
+    if (!set.length) return "<div class='price'>कीमत जल्द <small>/ price soon</small></div>";
+    return set.map(function (k) { return "<div class='price'>" + rs(pr[k[0]]) + " <small>" + k[1] + (p.seats ? " प्रति सीट" : "") + "</small></div>"; }).join("");
+  }
+  $("cards").innerHTML = PL.PACKAGES.map(function (p) {
+    var hl = need && p.mods.indexOf(need) >= 0;
+    return "<div class='card" + (p.best ? " best" : "") + (hl ? " need" : "") + "'>" + (p.best ? "<span class='tag'>सबसे लोकप्रिय</span>" : "") +
+      "<h2>" + esc(p.hi) + "</h2><div class='en'>" + esc(p.en) + "</div><div class='for'>" + esc(p.for) + "</div>" + priceHtml(p) +
+      "<ul>" + p.mods.map(function (m) { return "<li>" + esc(PL.MODULES[m].hi) + "</li>"; }).join("") + "<li>" + (p.seats ? "हर सदस्य की 1 सीट" : p.devices + " डिवाइस") + "</li></ul>" +
+      "<a class='btn" + (p.best ? "" : " ghost") + "' href='app.html'>7 दिन फ़्री आज़माएँ</a></div>";
+  }).join("");
+  $("cmp").innerHTML = "<thead><tr><th>मॉड्यूल / Module</th>" + PL.PACKAGES.map(function (p) { return "<th class='c'>" + esc(p.hi) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    PL.ORDER.map(function (m) { var M = PL.MODULES[m];
+      return "<tr><td class='mod'><b>" + esc(M.hi) + " · " + esc(M.en) + "</b><span>" + M.what.map(esc).join(" · ") + "</span></td>" +
+        PL.PACKAGES.map(function (p) { var y = p.mods.indexOf(m) >= 0; return "<td class='" + (y ? "y" : "n") + "'>" + (y ? "✓" : "—") + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
+})();
+</script>
+</body>
+</html>
