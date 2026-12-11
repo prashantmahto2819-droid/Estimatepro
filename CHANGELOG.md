@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z193
+- SOR item analyses (Analysis check > Make a rate analysis): HEMM machines priced by the SECL / CMPDI owning & operating method can be picked (line type h, live rate via EP.hemmCalc); HPC wages H101-H104 and HEMM diesel H001 now searchable there.
+- CG PHED: codes 8.4a / 8.4b read, units 'Per …' completed from the next line, column titles fixed for 4.41, 4.47, 6.17, 6.18 and 1.19, glued section headings removed, 20.19 (ii) (printed as (i)), book order kept. CG WRD: 10.07 / 10.44 units, sub-item order.
+
 ## 2026.11.21-z192
 - CG books cross-checked against the PDFs (every rate-column number accounted for). PHED: 35 rows with unit 'Per' added, 34.18.4 (printed 24.18.4) and 34.20.45 second row added. WRD: unit of 10.97 fixed.
 - Basic rates for CG WRD SOR 2025 (Annexure IV general and gate materials, general instruction 35, royalty table, Annexure V wages for all trades) and CG PHED USOR 2020 (Annexure 1 issue rates); shown in Basic rates, usable in analyses, overridable.

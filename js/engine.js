@@ -203,6 +203,7 @@
   EP.extraRate = function (x) {
     if (x.r != null && x.r !== "") return +x.r;
     if (x.t === "b" && x.b && x.c) { var v = basicAn(x.c, x.b); return v != null ? v : null; }
+    if (x.t === "h" && x.c && EP.HEMM && EP.HEMM[x.c]) { var hc = EP.hemmCalc(Object.assign({}, EP.HEMM[x.c])); return hc && hc.rate != null ? EP.r2(hc.rate) : null; }
     if (x.t === "i" && x.b && x.c && BOOKS[x.b]) { var a = EP.anRate(x.b, x.c); return a != null ? a : null; }
     return null;
   };

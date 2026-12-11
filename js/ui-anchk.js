@@ -124,10 +124,12 @@
     function hit(code, txt) { var c = String(code).toLowerCase(), t = String(txt).toLowerCase(); return c.indexOf(q) === 0 || words.every(function (w) { return t.indexOf(w) >= 0 || c.indexOf(w) >= 0; }); }
     var books = [it.b].concat(Object.keys(EP.BOOKS).filter(function (k) { return k !== it.b && EP.BOOKS[k].basic; }));
     books.forEach(function (bk) { var bb = EP.BOOKS[bk] && EP.BOOKS[bk].basic; if (!bb || out.length >= 12) return;
-      Object.keys(bb).forEach(function (k) { if (out.length < 12 && !/^H\d{3}$/.test(k) && hit(k, bb[k][0])) out.push(["b", bk, k, bb[k][0], bb[k][1], EP.basicAn(k, bk), bb[k][4]]); }); });
+      Object.keys(bb).forEach(function (k) { if (out.length < 12 && (!/^H\d{3}$/.test(k) || /^H(001|10[1-4])$/.test(k)) && hit(k, bb[k][0] + (/^H/.test(k) ? " secl hpc hemm" : ""))) out.push(["b", bk, k, bb[k][0] + (/^H10/.test(k) ? " (HPC wage, SECL / CIL)" : /^H001$/.test(k) ? " (diesel for HEMM)" : ""), bb[k][1], EP.basicAn(k, bk), bb[k][4]]); }); });
+    /* HEMM machines priced by the SECL / CMPDI owning & operating method (live: diesel and HPC wages from Basic rates) */
+    if (EP.HEMM) Object.keys(EP.HEMM).forEach(function (k) { var m = EP.HEMM[k]; if (!m.d || !m.cap) return; if (hit(k, m.d + " hemm secl cmpdi machine hire excavator machinery")) { var hc = EP.hemmCalc(Object.assign({}, m)); out.unshift(["h", "hemm", k, m.d + " — SECL / CMPDI owning & operating cost (A + B)", "hour", hc ? EP.r2(hc.rate) : null, "M"]); } });
     if (out.length < 12 && B) B.list.forEach(function (x) { if (out.length < 16 && x.code !== it.c && hit(x.code, x.desc)) out.push(["i", it.b, x.code, x.desc, x.unit, EP.anRate(it.b, x.code), "I"]); });
     if (!out.length) return "<div class='muted' style='font-size:12px;padding:4px'>Nothing found. Use “+ Own line” to type it.</div>";
-    return out.map(function (r) { return "<button type='button' class='abpick' data-abpick='" + esc([it.id, r[0], r[1], r[2]].join("|")) + "'><span class='muted' style='font-size:11px'>" + (r[0] === "b" ? "Basic rate · " : "SOR item · ") + esc((EP.BOOKS[r[1]] || {}).short || r[1]) + "</span> <strong>" + esc(r[2]) + "</strong> " + esc(String(r[3]).slice(0, 110)) + " <span class='num'>₹" + inr(r[5]) + "/" + esc(r[4]) + "</span></button>"; }).join("");
+    return out.map(function (r) { return "<button type='button' class='abpick' data-abpick='" + esc([it.id, r[0], r[1], r[2]].join("|")) + "'><span class='muted' style='font-size:11px'>" + (r[0] === "h" ? "HEMM hire · SECL / CMPDI" : (r[0] === "b" ? "Basic rate · " : "SOR item · ") + esc((EP.BOOKS[r[1]] || {}).short || r[1])) + "</span> <strong>" + esc(r[2]) + "</strong> " + esc(String(r[3]).slice(0, 110)) + " <span class='num'>₹" + inr(r[5]) + "/" + esc(r[4]) + "</span></button>"; }).join("");
   }
   function subTable(b, c, depth) {
     var bu = EP.build(c, null, 0, b), an = EP.anOf(b, c), si = EP.item(b, c); if (!bu) return "";
@@ -270,7 +272,8 @@
     else if (ds.abxdel) { var xd = ds.abxdel.split("|"); modAb(xd[0], function (it, ab) { ab.extra.splice(+xd[1], 1); }); }
     else if (ds.abown) { var oid = ds.abown; modAb(oid, function (it, ab) { ab.extra.push({ t: "m", c: "", d: "", u: "", q: 1, r: null, sec: "M" }); }); setTimeout(function () { var it = E().findItem(oid), j = it && it.ab && it.ab.extra ? it.ab.extra.length - 1 : 0, n = document.getElementById("abxe-" + oid + "-" + j + "-d"); if (n) n.focus(); }, 60); }
     else if (ds.abpick) { var pk = ds.abpick.split("|"), pid = pk[0], tp = pk[1], bk = pk[2], code = pk.slice(3).join("|"), row;
-      if (tp === "b") { var bb = EP.BOOKS[bk].basic[code]; row = { t: "b", b: bk, c: code, d: bb[0], u: bb[1], q: null, r: null, sec: kindSec(bb[4]) }; }
+      if (tp === "h") { var hm = EP.HEMM[code]; row = { t: "h", b: "", c: code, d: hm.d + " — SECL / CMPDI owning & operating cost per hour (diesel and HPC wages from Basic rates)", u: "hour", q: null, r: null, sec: "P" }; }
+      else if (tp === "b") { var bb = EP.BOOKS[bk].basic[code]; row = { t: "b", b: bk, c: code, d: bb[0], u: bb[1], q: null, r: null, sec: kindSec(bb[4]) }; }
       else { var si = EP.item(bk, code); row = { t: "i", b: bk, c: code, d: (EP.BOOKS[bk].short || bk) + " item " + code + ": " + (si ? si.desc : ""), u: si ? si.unit : "", q: null, r: null, sec: "M" }; }
       S.anchk.q[pid] = ""; modAb(pid, function (it, ab) { ab.extra.push(row); });
       setTimeout(function () { var it = E().findItem(pid), j = it && it.ab && it.ab.extra ? it.ab.extra.length - 1 : 0, n = document.getElementById("abxe-" + pid + "-" + j + "-q"); if (n) n.focus(); }, 60); U.toast("Line added — enter its quantity"); }
