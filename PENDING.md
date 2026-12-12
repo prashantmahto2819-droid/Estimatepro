@@ -1,6 +1,6 @@
 # Estimate Pro — pending work (kept with the code; not published)
 
-Last updated at version 2026.11.21-z194
+Last updated at version 2026.11.21-z195
 
 ## A. Waiting for the owner
 0. (-z194) Packages: run `server/plans.sql` once in Supabase, then test sign-up of a new account and set a test user's package in Users. Send the prices of each package (1 / 6 / 12 months, Office per seat per year) — they go into js/plansdef.js. Decide the name, GST registration and the domain (app.vividbrandify.com or a new one) before Razorpay and the move to the Vivid Brandify Cloudflare account.

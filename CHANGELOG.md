@@ -3,6 +3,10 @@
 This file is for the people maintaining the app. It is not published with the site (see `.assetsignore`).
 The text users see is `EP_NOTES` in `js/version.js`.
 
+## 2026.11.21-z195
+- PAR → detailed estimate: '+ Add to estimate' on each abstract line (ui-par parLines/toEstimate); NS item with x.gstIn and x.par, rate = book rate × cost index (civil index for sections 1, 2, 4, 5; E&M index for 3, 6); % lines go in as 1 job.
+- GST: EP.itemGstIn, EP.totals gives sx/ax and per-part sg/ag on the amount without such items; EP.gstLabel; screen abstract, Excel Abstract, General Abstract, Combined Abstract, Combined General Abstract and SOR & NS summary use it (Excel formula ROUND((cell-x)*g/100,2)). NS item editor: 'Rate already includes GST' checkbox (data-xg).
+
 ## 2026.11.21-z194
 - Packages and modules: js/plansdef.js (modules est/design/cad/bim/team, packages est/design/studio/office, prices null = 'price soon'), js/plans.js (EP.plan.has, capture-phase click gate on selectors for locked modules, 🔒 marks, upgrade window linking pricing.html?need=, locked open tab returns to Estimates, super admin package select per user in Users). No package on the account = everything open; admins always open; until server/plans.sql is run nothing is locked.
 - server/plans.sql: profiles.plan / profiles.modules, my_plan(), admin_plans(), admin_set_plan(), trigger ep_guard_profile (only admins or the server change plan, modules, role, licence dates, device limit, blocked; an empty field may be filled once).

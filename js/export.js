@@ -1,6 +1,8 @@
 /* Estimate Pro — Excel export: Measurement, Analysis, Abstract (per part), General Abstract, BOQ */
 (function () {
   "use strict";
+  /* Excel formula of the GST line: (total cell − amount of items that already include GST) × GST% */
+  function gf(cell, x, g) { return x > 0 ? "ROUND((" + cell + "-" + (+x).toFixed(2) + ")*" + g + "/100,2)" : cell + "*" + g + "/100"; }
   var EP = window.EP, X = null, T;
   function H(len, width) { var per = Math.max(10, Math.floor(width * 1.15)); return Math.max(14, Math.ceil((len || 1) / per) * 12.5 + 2); }
   function q(name) { return "'" + name.replace(/'/g, "''") + "'"; }
@@ -310,8 +312,8 @@
       var t = EP.totals(doc).parts[pi], last = r;
       ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 4, "Rs.", X.S.btext); ws.set(r, 5, t.s, X.S.bnum, last > first ? "SUM(F" + (first + 1) + ":F" + last + ")" : null); ws.set(r, 6, "Rs.", X.S.btext); ws.set(r, 7, t.a, X.S.bnum, last > first ? "SUM(H" + (first + 1) + ":H" + last + ")" : null); box(ws, r, n);
       ctx.partTot[p.id] = r; var tr = r + 1; r++;
-      ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 5, EP.r2(t.s * g / 100), X.S.num, "F" + tr + "*" + g + "/100"); ws.set(r, 7, EP.r2(t.a * g / 100), X.S.num, "H" + tr + "*" + g + "/100"); box(ws, r, n); r++;
-      ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 5, EP.r2(t.s * (1 + g / 100)), X.S.bnum, "F" + tr + "+F" + (tr + 1)); ws.set(r, 7, EP.r2(t.a * (1 + g / 100)), X.S.bnum, "H" + tr + "+H" + (tr + 1)); box(ws, r, n); r++;
+      ws.set(r, 1, EP.gstLabel(g, t.sx), X.S.text); ws.set(r, 5, t.sg, X.S.num, gf("F" + tr, t.sx, g)); ws.set(r, 7, t.ag, X.S.num, gf("H" + tr, t.ax, g)); box(ws, r, n); r++;
+      ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 5, EP.r2(t.s + t.sg), X.S.bnum, "F" + tr + "+F" + (tr + 1)); ws.set(r, 7, EP.r2(t.a + t.ag), X.S.bnum, "H" + tr + "+H" + (tr + 1)); box(ws, r, n); r++;
       r = footer(ws, r, n, doc) + 1;
     });
   }
@@ -329,7 +331,7 @@
     });
     var tr2 = r + 1;
     ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 2, T.s, X.S.bnum, "SUM(C" + (first + 1) + ":C" + r + ")"); ws.set(r, 3, T.a, X.S.bnum, "SUM(D" + (first + 1) + ":D" + r + ")"); box(ws, r, n); r++;
-    ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 2, T.sg, X.S.num, "C" + tr2 + "*" + g + "/100"); ws.set(r, 3, T.ag, X.S.num, "D" + tr2 + "*" + g + "/100"); box(ws, r, n); r++;
+    ws.set(r, 1, EP.gstLabel(g, T.sx), X.S.text); ws.set(r, 2, T.sg, X.S.num, gf("C" + tr2, T.sx, g)); ws.set(r, 3, T.ag, X.S.num, gf("D" + tr2, T.ax, g)); box(ws, r, n); r++;
     ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 2, T.sT, X.S.bnum, "C" + tr2 + "+C" + (tr2 + 1)); ws.set(r, 3, T.aT, X.S.bnum, "D" + tr2 + "+D" + (tr2 + 1)); box(ws, r, n); r++;
     ws.set(r, 1, "Say (₹ in lakh)", X.S.text); ws.set(r, 2, EP.r2(T.sT / 1e5), X.S.num, "ROUND(C" + (tr2 + 2) + "/100000,2)"); ws.set(r, 3, EP.r2(T.aT / 1e5), X.S.num, "ROUND(D" + (tr2 + 2) + "/100000,2)"); box(ws, r, n); r++;
     footer(ws, r, n, doc);
@@ -393,8 +395,9 @@
     var last = r, tr = r + 1; TS = EP.r2(TS); TA = EP.r2(TA);
     ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 4, "Rs.", X.S.btext); ws.set(r, 5, TS, X.S.bnum, last > first ? "SUM(F" + (first + 1) + ":F" + last + ")" : null); ws.set(r, 6, "Rs.", X.S.btext); ws.set(r, 7, TA, X.S.bnum, last > first ? "SUM(H" + (first + 1) + ":H" + last + ")" : null); box(ws, r, n);
     ctx.combTot = r; ctx.combVal = { s: TS, a: TA }; r++;
-    ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 5, EP.r2(TS * g / 100), X.S.num, "F" + tr + "*" + g + "/100"); ws.set(r, 7, EP.r2(TA * g / 100), X.S.num, "H" + tr + "*" + g + "/100"); box(ws, r, n); r++;
-    ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 5, EP.r2(TS * (1 + g / 100)), X.S.bnum, "F" + tr + "+F" + (tr + 1)); ws.set(r, 7, EP.r2(TA * (1 + g / 100)), X.S.bnum, "H" + tr + "+H" + (tr + 1)); box(ws, r, n); r++;
+    var TT = EP.totals(doc), cgs = EP.r2((TS - TT.sx) * g / 100), cga = EP.r2((TA - TT.ax) * g / 100);
+    ws.set(r, 1, EP.gstLabel(g, TT.sx), X.S.text); ws.set(r, 5, cgs, X.S.num, gf("F" + tr, TT.sx, g)); ws.set(r, 7, cga, X.S.num, gf("H" + tr, TT.ax, g)); box(ws, r, n); r++;
+    ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 5, EP.r2(TS + cgs), X.S.bnum, "F" + tr + "+F" + (tr + 1)); ws.set(r, 7, EP.r2(TA + cga), X.S.bnum, "H" + tr + "+H" + (tr + 1)); box(ws, r, n); r++;
     footer(ws, r, n, doc);
   }
   /* ---------- General abstract of the combined abstract ---------- */
@@ -402,12 +405,12 @@
     var n = 5, ws = wb.sheet("Combined General Abstract", { cols: [7, 42, 18, 18, 22] }), r = 0, g = (+doc.gst || 0), V = ctx.combVal || { s: 0, a: 0 }, src = q("Combined Abstract") + "!";
     r = header(ws, r, n, doc, "GENERAL ABSTRACT OF COST (COMBINED)", "");
     r = heads(ws, r, ["Sl. No.", "Description", "Estimate cost (SOR) ₹", "Updated cost ₹", "Remarks"]);
-    var tr = r + 1, gs = EP.r2(V.s * g / 100), ga = EP.r2(V.a * g / 100);
+    var TT = EP.totals(doc), tr = r + 1, gs = EP.r2((V.s - TT.sx) * g / 100), ga = EP.r2((V.a - TT.ax) * g / 100);
     ws.set(r, 0, 1, X.S.center); ws.set(r, 1, "Cost of work as per combined abstract (all parts: " + doc.parts.map(function (p) { return p.name; }).join(", ") + ")", X.S.text);
     ws.set(r, 2, V.s, X.S.num, ctx.combTot != null ? src + "F" + (ctx.combTot + 1) : null); ws.set(r, 3, V.a, X.S.num, ctx.combTot != null ? src + "H" + (ctx.combTot + 1) : null); ws.set(r, 4, "", X.S.text);
     ws.height(r, H(60 + doc.parts.map(function (p) { return p.name; }).join(", ").length, 42)); r++;
     ws.set(r, 1, "TOTAL", X.S.btext); ws.set(r, 2, V.s, X.S.bnum, "C" + tr); ws.set(r, 3, V.a, X.S.bnum, "D" + tr); box(ws, r, n); r++;
-    ws.set(r, 1, "Add GST @ " + g + "%", X.S.text); ws.set(r, 2, gs, X.S.num, "C" + (tr + 1) + "*" + g + "/100"); ws.set(r, 3, ga, X.S.num, "D" + (tr + 1) + "*" + g + "/100"); box(ws, r, n); r++;
+    ws.set(r, 1, EP.gstLabel(g, TT.sx), X.S.text); ws.set(r, 2, gs, X.S.num, gf("C" + (tr + 1), TT.sx, g)); ws.set(r, 3, ga, X.S.num, gf("D" + (tr + 1), TT.ax, g)); box(ws, r, n); r++;
     ws.set(r, 1, "Grand total", X.S.btext); ws.set(r, 2, EP.r2(V.s + gs), X.S.bnum, "C" + (tr + 1) + "+C" + (tr + 2)); ws.set(r, 3, EP.r2(V.a + ga), X.S.bnum, "D" + (tr + 1) + "+D" + (tr + 2)); box(ws, r, n); r++;
     ws.set(r, 1, "Say (₹ in lakh)", X.S.text); ws.set(r, 2, EP.r2((V.s + gs) / 1e5), X.S.num, "ROUND(C" + (tr + 3) + "/100000,2)"); ws.set(r, 3, EP.r2((V.a + ga) / 1e5), X.S.num, "ROUND(D" + (tr + 3) + "/100000,2)"); box(ws, r, n); r++;
     footer(ws, r, n, doc);
@@ -420,11 +423,12 @@
     r = heads(ws, r, ["Sl.", "Part", "Items", "No.", "Estimate cost (SOR) ₹", "GST " + g + "% ₹", "With GST ₹", "Updated cost ₹", "GST " + g + "% ₹", "With GST ₹"]);
     var rowsS = [], rowsN = [], sl = 0;
     function line(part, label, items, bold) {
-      var sa = 0, aa = 0; items.forEach(function (it) { var lr = EP.lineRates(doc, it); sa += lr.sa; aa += lr.aa; });
+      var sa = 0, aa = 0, sx = 0, ax = 0; items.forEach(function (it) { var lr = EP.lineRates(doc, it); sa += lr.sa; aa += lr.aa; if (EP.itemGstIn(it)) { sx += lr.sa; ax += lr.aa; } });
+      sx = EP.r2(sx); ax = EP.r2(ax);
       var R = r + 1, st = bold ? X.S.bnum : X.S.num;
       ws.set(r, 0, bold ? "" : ++sl, X.S.center); ws.set(r, 1, part, bold ? X.S.btext : X.S.text); ws.set(r, 2, label, bold ? X.S.btext : X.S.text); ws.set(r, 3, items.length, X.S.center);
-      ws.set(r, 4, EP.r2(sa), st); ws.set(r, 5, EP.r2(sa * g / 100), st, "E" + R + "*" + g + "/100"); ws.set(r, 6, EP.r2(sa * (1 + g / 100)), st, "E" + R + "+F" + R);
-      ws.set(r, 7, EP.r2(aa), st); ws.set(r, 8, EP.r2(aa * g / 100), st, "H" + R + "*" + g + "/100"); ws.set(r, 9, EP.r2(aa * (1 + g / 100)), st, "H" + R + "+I" + R);
+      ws.set(r, 4, EP.r2(sa), st); ws.set(r, 5, EP.r2((sa - sx) * g / 100), st, gf("E" + R, sx, g)); ws.set(r, 6, EP.r2(sa + (sa - sx) * g / 100), st, "E" + R + "+F" + R);
+      ws.set(r, 7, EP.r2(aa), st); ws.set(r, 8, EP.r2((aa - ax) * g / 100), st, gf("H" + R, ax, g)); ws.set(r, 9, EP.r2(aa + (aa - ax) * g / 100), st, "H" + R + "+I" + R);
       box(ws, r, n); r++; return R;
     }
     function sumRow(part, label, refs, cnt) {

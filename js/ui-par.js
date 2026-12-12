@@ -48,14 +48,33 @@
     rows.forEach(function (x) { h += "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td><td>" + inp("q:" + x[0], (p.q || {})[x[0]], 80) + "</td><td>" + (lifts ? "No." : esc(x[2])) + "</td>" + (lifts ? "<td>" + inp("lf:" + x[0], (p.lf || {})[x[0]], 70) + "</td>" : "") + "<td>" + rateIn(p, x[0]) + "</td>" + (lifts ? "<td>" + rateIn(p, x[0] + "x") + "</td>" : "") + "</tr>"; });
     return h + "</table></details>";
   }
-  function absTable(p) {
-    var R = EP.parRows(p), h = "<table class='part'><tr><th style='width:64px'>Item</th><th>Description</th><th class='r' style='width:100px'>Qty / %</th><th style='width:60px'>Unit</th><th class='r' style='width:110px'>Rate ₹</th><th class='r' style='width:130px'>Amount ₹</th></tr>";
+  /* abstract lines, each with the cost index it takes (1, 2, 4, 5: civil index; 3, 6: E&M index) */
+  function parLines(p) {
+    var R = EP.parRows(p), C = R.C, sec = "", out = [];
+    R.rows.forEach(function (x) { if (x.h) sec = x.h.charAt(0); else if (!x.t) out.push(Object.assign({ ci: sec === "3" || sec === "6" ? C.ciE : C.ci, sec: sec }, x)); });
+    return out;
+  }
+  function absTable(p, act) {
+    var R = EP.parRows(p), n = act ? 7 : 6, li = 0, h = "<table class='part'><tr><th style='width:64px'>Item</th><th>Description</th><th class='r' style='width:100px'>Qty / %</th><th style='width:60px'>Unit</th><th class='r' style='width:110px'>Rate ₹</th><th class='r' style='width:130px'>Amount ₹</th>" + (act ? "<th style='width:96px'>Detailed estimate</th>" : "") + "</tr>";
     R.rows.forEach(function (x) {
-      if (x.h) h += "<tr class='h'><td colspan='6'>" + esc(x.h) + "</td></tr>";
-      else if (x.t) h += "<tr class='" + (x.g ? "g" : "t") + "'><td colspan='5' class='r'>" + esc(x.t) + "</td><td class='r'>" + inr(x.a) + "</td></tr>";
-      else h += "<tr><td>" + esc(x.c) + "</td><td>" + esc(x.d) + "</td><td class='r'>" + (x.pct ? x.q + "%" : (+x.q).toFixed(2)) + "</td><td>" + (x.pct ? "of ₹" : esc(x.u)) + "</td><td class='r'>" + inr(x.r) + "</td><td class='r'>" + inr(x.a) + "</td></tr>";
+      if (x.h) h += "<tr class='h'><td colspan='" + n + "'>" + esc(x.h) + "</td></tr>";
+      else if (x.t) h += "<tr class='" + (x.g ? "g" : "t") + "'><td colspan='5' class='r'>" + esc(x.t) + "</td><td class='r'>" + inr(x.a) + "</td>" + (act ? "<td></td>" : "") + "</tr>";
+      else h += "<tr><td>" + esc(x.c) + "</td><td>" + esc(x.d) + "</td><td class='r'>" + (x.pct ? x.q + "%" : (+x.q).toFixed(2)) + "</td><td>" + (x.pct ? "of ₹" : esc(x.u)) + "</td><td class='r'>" + inr(x.r) + "</td><td class='r'>" + inr(x.a) + "</td>" +
+        (act ? "<td><button type='button' class='btn ghost sm' data-parb='toest:" + (li++) + "' title='Add this line to the detailed estimate, in the part that is open. Its rate already includes GST (note 1 of the book), so no GST is added on it.'>+ Add to estimate</button></td>" : "") + "</tr>";
     });
     return h + "</table>";
+  }
+  /* one plinth-area line → a Non-SOR item of the detailed estimate; the rate includes GST, so it is kept out of the GST line */
+  function toEstimate(d, i) {
+    var L = parLines(d.par)[i]; if (!L) return;
+    var B = EP.PAR[d.par.ed] || {}, ci = +L.ci || 100, pct = !!L.pct, base = pct ? L.a : L.r, rate = EP.r2(base * ci / 100), qty = pct ? 1 : EP.r3(+L.q || 0);
+    var desc = "CPWD " + (B.name || "Plinth Area Rates").replace(/^CPWD\s+/, "") + ", item " + L.c + ": " + L.d + (pct ? " — " + L.q + "% of ₹" + inr(L.r) : "");
+    var src = (B.name || "CPWD Plinth Area Rates") + " item " + L.c + (pct ? " (" + L.q + "% of ₹" + inr(L.r) + ")" : " @ ₹" + inr(L.r) + " per " + (L.u || "unit")) + (ci !== 100 ? " × cost index " + ci + "/100" : "") +
+      " — rate includes CP & OH, GST and labour welfare cess (note 1 of the book), no GST added";
+    var xid = EP.uid(), part = E().curPart();
+    E().change(function (dd) { dd.items.push({ id: xid, part: part, b: "x", x: { desc: desc, unit: pct ? "job" : (L.u || ""), sor: String(rate), an: "", src: src, gstIn: true, par: { c: L.c, ed: dd.par.ed } }, q: String(qty), rem: "", meas: [] }); });
+    var pn = ((d.parts || []).filter(function (p) { return p.id === part; })[0] || {}).name || "the open part";
+    U.toast("Added to " + pn + ": item " + L.c + " — " + (pct ? "1 job" : qty + " " + (L.u || "")) + " @ ₹" + inr(rate) + " (GST already in the rate)");
   }
   U.parView = function (d) {
     var p = d.par, h = CSS;
@@ -75,7 +94,7 @@
       fld("Cost index — lifts and E&M", inp("g:ciE", p.ciE, 80), "Keep 100 if these are taken at book / market rates.") +
       fld("Contingencies %", inp("g:cont", p.cont, 70)) + fld("Departmental / agency charges %", inp("g:dep", p.dep, 70), "On cost + contingencies") +
       fld("Other provision ₹ (lump sum)", inp("g:oth", p.oth, 120)) + fld("Its description", inp("g:othD", p.othD, 240, "Other provision (lump sum)", "t")) + "</div></div>";
-    h += "<div class='panel parb'><div class='row' style='gap:8px;align-items:center;margin-bottom:8px'><h3 style='margin:0' class='grow'>Abstract of preliminary estimate</h3><button type='button' class='btn sec sm' data-parb='print'>Print / PDF</button><button type='button' class='btn sec sm' data-parb='xlsx'>Excel</button></div>" + absTable(p) + "</div>";
+    h += "<div class='panel parb'><div class='row' style='gap:8px;align-items:center;margin-bottom:8px'><h3 style='margin:0' class='grow'>Abstract of preliminary estimate</h3><button type='button' class='btn sec sm' data-parb='print'>Print / PDF</button><button type='button' class='btn sec sm' data-parb='xlsx'>Excel</button></div>" + absTable(p, !E().ro()) + "</div>";
     if (!E().ro()) h += "<button type='button' class='btn ghost sm' data-parb='clear'>Remove the plinth area estimate from this project</button>";
     return h;
   };
@@ -125,6 +144,7 @@
     var t = e.target.closest && e.target.closest("[data-parb]"); if (!t) return; var a = t.dataset.parb.split(":"), d = E().doc(); if (!d) return;
     if (a[0] === "print") { if (d.par) printPar(d); return; }
     if (a[0] === "xlsx") { if (d.par) xlsxPar(d); return; }
+    if (a[0] === "toest") { if (d.par && !E().ro()) toEstimate(d, +a[1]); return; }
     if (a[0] === "start") E().change(function (d) { d.par = EP.parNew(); });
     else if (a[0] === "addblock") E().change(function (d) { d.par.blocks.push(EP.parBlock("Building " + (d.par.blocks.length + 1))); });
     else if (a[0] === "delblock") { if (!confirm("Remove this building from the plinth area estimate?")) return; E().change(function (d) { d.par.blocks = d.par.blocks.filter(function (b) { return b.id !== a[1]; }); }); }

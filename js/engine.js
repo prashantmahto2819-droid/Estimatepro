@@ -645,13 +645,21 @@
     return { s: s, a: a, q: q, sa: s != null ? EP.r2(s * q) : 0, aa: a != null ? EP.r2(a * q) : 0, how: how };
   }
   EP.partItems = function (doc, pid) { return doc.items.filter(function (i) { return i.part === pid; }); };
+  /* an item whose rate already includes GST (e.g. a CPWD Plinth Area Rate line — note 1 of the book): no GST is added on it in the abstract */
+  EP.itemGstIn = function (it) { return !!(it && it.b === "x" && it.x && it.x.gstIn); };
   EP.totals = function (doc) {
+    var g = (+doc.gst || 0) / 100;
     var parts = doc.parts.map(function (p) {
-      var s = 0, a = 0; EP.partItems(doc, p.id).forEach(function (it) { var r = EP.lineRates(doc, it); s += r.sa; a += r.aa; });
-      return { id: p.id, name: p.name, s: EP.r2(s), a: EP.r2(a) };
+      var s = 0, a = 0, sx = 0, ax = 0; EP.partItems(doc, p.id).forEach(function (it) { var r = EP.lineRates(doc, it); s += r.sa; a += r.aa; if (EP.itemGstIn(it)) { sx += r.sa; ax += r.aa; } });
+      s = EP.r2(s); a = EP.r2(a); sx = EP.r2(sx); ax = EP.r2(ax);
+      return { id: p.id, name: p.name, s: s, a: a, sx: sx, ax: ax, sg: EP.r2((s - sx) * g), ag: EP.r2((a - ax) * g) };
     });
-    var s = parts.reduce(function (x, p) { return x + p.s; }, 0), a = parts.reduce(function (x, p) { return x + p.a; }, 0), g = (+doc.gst || 0) / 100;
-    return { parts: parts, s: EP.r2(s), a: EP.r2(a), sg: EP.r2(s * g), ag: EP.r2(a * g), sT: EP.r2(s * (1 + g)), aT: EP.r2(a * (1 + g)) };
+    var s = parts.reduce(function (x, p) { return x + p.s; }, 0), a = parts.reduce(function (x, p) { return x + p.a; }, 0),
+        sx = EP.r2(parts.reduce(function (x, p) { return x + p.sx; }, 0)), ax = EP.r2(parts.reduce(function (x, p) { return x + p.ax; }, 0)),
+        sg = EP.r2((s - sx) * g), ag = EP.r2((a - ax) * g);
+    return { parts: parts, s: EP.r2(s), a: EP.r2(a), sx: sx, ax: ax, sg: sg, ag: ag, sT: EP.r2(s + sg), aT: EP.r2(a + ag) };
   };
+  /* label of the GST line: says on what amount when some items already include GST */
+  EP.gstLabel = function (g, x) { return "Add GST @ " + g + "%" + (x > 0 ? " (not on ₹" + Number(x).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " of items whose rate already includes GST)" : ""); };
   EP.slOf = function (doc, it) { return EP.partItems(doc, it.part).indexOf(it) + 1; };
 })();
